@@ -39,7 +39,6 @@ export default function LaboProtocoleDetail() {
 
   // Incrémenté pour relire le protocole (après un enregistrement ou une annulation).
   const [version, setVersion] = useState(0)
-  const [nomCategorie, setNomCategorie] = useState('')
   const [toutVoir, setToutVoir] = useState(false)
   const [toutesCoches, setToutesCoches] = useState({})
 
@@ -110,16 +109,6 @@ export default function LaboProtocoleDetail() {
   useEffect(() => {
     return () => setTitreCustom('')
   }, [setTitreCustom])
-
-  // Nom de la section du protocole, pour la pastille sous le titre.
-  const categorieId = protocole?.categorie_id
-  useEffect(() => {
-    if (!categorieId) return
-    let actif = true
-    supabase.from('labo_categories').select('nom, nom_en').eq('id', categorieId).maybeSingle()
-      .then(({ data }) => { if (actif && data) setNomCategorie(enLangue(data, ['nom']).nom) })
-    return () => { actif = false }
-  }, [categorieId])
 
   const cleCoches = `adjuvet_protocole:${type}:${protocoleId}`
   const coches = toutesCoches[cleCoches] ?? lireCoches(cleCoches)
@@ -267,13 +256,10 @@ async function supprimerProtocole() {
   const materielAffiche = materiel.filter(m => m.trim())
 
   const section = SECTIONS_LABO[protocole.categorie_id] || SECTION_LABO_DEFAUT
-  const source = type === 'base'
-    ? t('Protocole Adjuvet')
-    : protocole.equipe_id ? t('Protocole de la clinique')
-    : protocole.protocole_base_id ? t('Version personnalisée') : t('Protocole personnel')
   const materielCoche = new Set(coches.materiel || [])
   const etapesFaites = new Set(coches.etapes || [])
   const nbFaites = etapesVisibles.filter(e => etapesFaites.has(String(e.id))).length
+  const aDesCoches = materielCoche.size > 0 || nbFaites > 0
   // Un protocole de la clinique ne se modifie que par le propriétaire et les admins.
   const peutModifier = !(type === 'user' && protocole.equipe_id && roleEquipe !== 'admin' && roleEquipe !== 'proprietaire')
   const actionModifier = peutModifier && (
@@ -287,21 +273,9 @@ async function supprimerProtocole() {
   return (
     <div className={`labo-detail-page protocole-page protocole-page--${section.domaine}`}>
 
-      {/* ─── SECTION ET SOURCE, SOUS LE TITRE ─── */}
-      {!modeEdit && (
-        <div className="protocole-meta">
-          {nomCategorie && <span className="protocole-pastille">{nomCategorie}</span>}
-          <span className="protocole-source">{source}</span>
-          <span className="protocole-meta-actions">
-            {(materielCoche.size > 0 || nbFaites > 0) && (
-              <button type="button" className="protocole-decocher" onClick={() => enregistrerCoches({})}>
-                <i className="ti ti-rotate" aria-hidden="true"></i>
-                {t('Tout décocher')}
-              </button>
-            )}
-            {materielAffiche.length === 0 && actionModifier}
-          </span>
-        </div>
+      {/* ─── PERSONNALISER, sans liste de matériel pour l'accueillir ─── */}
+      {!modeEdit && materielAffiche.length === 0 && actionModifier && (
+        <div className="protocole-actions-vue">{actionModifier}</div>
       )}
 
       {/* ─── ACTIONS (mode édition) ─────────── */}
@@ -427,7 +401,7 @@ async function supprimerProtocole() {
               placeholder={t('Description de l\'étape...')}
               rows={3}
             />
-            <div className="champs-etape champs-etape--carte">
+            <div className="champs-etape">
               <ChampAttention
                 valeur={etape.attention}
                 onChange={v => setEtapes(prev => prev.map(et => et.id === etape.id ? { ...et, attention: v } : et))}
@@ -461,9 +435,16 @@ async function supprimerProtocole() {
         <>
           <GroupeGabarit
             titre={t('Étapes')}
-            action={etapesVisibles.length > 0 && (
+            action={(etapesVisibles.length > 0 || aDesCoches) && (
               <span className="protocole-progression">
-                {t('{faites} sur {total} faites', { faites: nbFaites, total: etapesVisibles.length })}
+                {etapesVisibles.length > 0 && t('{faites} sur {total} faites', { faites: nbFaites, total: etapesVisibles.length })}
+                {/* Décoche le matériel et les étapes, pour un nouvel échantillon. */}
+                {aDesCoches && (
+                  <button type="button" className="protocole-decocher" onClick={() => enregistrerCoches({})}>
+                    <i className="ti ti-rotate" aria-hidden="true"></i>
+                    {t('Tout décocher')}
+                  </button>
+                )}
               </span>
             )}
           >

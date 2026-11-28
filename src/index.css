@@ -13100,11 +13100,8 @@ summary:focus-visible {
 .protocole-page--gris    { --domaine-fonce: #3A5468; --domaine-clair: #DFE6EC; }
 .protocole-page { gap: 22px; }
 
-/* Section et source, collées sous le titre de l'en-tête, alignées sur lui. */
-.app-layout:has(.protocole-meta) .header { padding-bottom: 6px; }
-.protocole-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: -14px; padding-left: 55px; }
-.protocole-pastille { padding: 3px 10px; border-radius: 999px; background: var(--domaine-clair); color: var(--domaine-fonce); font-size: 12px; font-weight: 600; }
-.protocole-source { font-size: 12px; color: var(--text-hint); }
+/* « Personnaliser » quand le protocole n'a pas de matériel. */
+.protocole-actions-vue { display: flex; justify-content: flex-end; }
 
 .protocole-materiel { background: var(--bg-card); border: 1px solid #E3E1EB; border-radius: 16px; padding: 2px 14px; }
 .protocole-materiel-item {
@@ -13120,7 +13117,7 @@ summary:focus-visible {
   font-family: var(--font); font-size: 13px; font-weight: 600; color: #5E4BB0;
 }
 
-.protocole-progression { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-hint); white-space: nowrap; }
+.protocole-progression { display: inline-flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 500; color: var(--text-hint); white-space: nowrap; }
 .protocole-etapes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .protocole-etape { position: relative; display: flex; gap: 14px; padding-bottom: 20px; }
 .protocole-etape:last-child { padding-bottom: 0; }
@@ -13163,7 +13160,6 @@ summary:focus-visible {
 
 /* Champs d'une étape en modification : encadré attention et minuteur. */
 .champs-etape { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
-.champs-etape--carte { padding: 10px 0 4px; }
 .champ-attention { padding: 10px 12px 12px; border-radius: 14px; background: #FBEDE3; margin: 0; }
 .champ-attention label { display: flex; align-items: center; gap: 6px; color: #8A4A1F; }
 .champ-attention textarea { width: 100%; margin: 6px 0 0; box-sizing: border-box; background: #FFFFFF; }
@@ -13176,8 +13172,7 @@ summary:focus-visible {
   font-family: var(--font); font-size: 14px; color: var(--text-primary); background: var(--champ-bg);
 }
 
-/* « Tout décocher » sous le titre du protocole. */
-.protocole-meta-actions { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
+/* « Tout décocher » dans l'en-tête des étapes. */
 .protocole-decocher {
   display: inline-flex; align-items: center; gap: 4px; padding: 0; background: none; border: none; cursor: pointer;
   font-family: var(--font); font-size: 13px; font-weight: 600; color: #5E4BB0;
