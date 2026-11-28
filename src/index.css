@@ -3023,25 +3023,23 @@ input[type="number"] {
   /* place pour la barre collante */
 }
 
-/* ─── BARRE DU HAUT ─────────────────────────────────────── */
-
-.fluido-topbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
+/* ─── RÉINITIALISER (dans l'en-tête de l'app) ───────────── */
 
 .fluido-reset {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
   background: none;
   border: none;
   font-family: var(--font);
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-hint);
-  padding: 6px 4px;
+  letter-spacing: 0;
+  color: #5E4BB0;
+  padding: 6px 0;
+  cursor: pointer;
 }
 
 .fluido-reset:disabled {
@@ -3055,80 +3053,15 @@ input[type="number"] {
 
 /* ─── BLOCS ─────────────────────────────────────────────── */
 
-.fluido-bloc {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-}
-
 .fluido-bloc-titre {
   font-size: 14px;
   font-weight: 700;
   color: var(--text-primary);
 }
 
-.fluido-sous-bloc {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
 /* ─── RÉSUMÉ PATIENT REPLIÉ ─────────────────────────────── */
 
-.fluido-resume {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 12px 16px;
-  font-family: var(--font);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-  text-align: left;
-}
-
-.fluido-resume-icone {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.fluido-resume-texte {
-  flex: 1;
-}
-
-.fluido-resume i {
-  font-size: 18px;
-  color: var(--text-hint);
-}
-
 /* ─── LIGNE DE RÉSULTAT INTERNE ─────────────────────────── */
-
-.fluido-ligne-principale {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.fluido-ligne-principale strong {
-  font-size: 18px;
-  font-weight: 700;
-}
 
 /* ─── LIENS TEXTE ───────────────────────────────────────── */
 
@@ -3161,34 +3094,6 @@ input[type="number"] {
 
 /* ─── FORMULES ──────────────────────────────────────────── */
 
-.fluido-formules {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.fluido-formule-btn {
-  width: 100%;
-  padding: 12px 14px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  font-family: var(--font);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.fluido-formule-btn.actif {
-  background: var(--primary);
-  color: white;
-  border-color: var(--primary);
-  border-width: 2px;
-}
-
 /* ─── CHIPS ─────────────────────────────────────────────── */
 
 .fluido-chips {
@@ -3201,19 +3106,20 @@ input[type="number"] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 14px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 8px 14px;
+  background: none;
+  border: 1.5px dashed #C7BEEC;
   border-radius: var(--radius-pill);
   font-family: var(--font);
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #5E4BB0;
+  cursor: pointer;
 }
 
 .fluido-chip.actif {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: #5E4BB0;
+  border: 1.5px solid #5E4BB0;
   color: #fff;
 }
 
@@ -3271,63 +3177,7 @@ input[type="number"] {
 
 /* ─── SECTION REPLIABLE ─────────────────────────────────── */
 
-.fluido-repliable {
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.fluido-repliable-header {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: var(--bg-card);
-  border: none;
-  padding: 15px 16px;
-  font-family: var(--font);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.fluido-repliable-header i {
-  font-size: 18px;
-  color: var(--text-hint);
-}
-
-.fluido-repliable-contenu {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 4px 16px 16px;
-  border-top: 1px solid var(--border);
-}
-
 /* ─── LIEN VERS UNE AUTRE PAGE ──────────────────────────── */
-
-.fluido-lien-page {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 15px 16px;
-  font-family: var(--font);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--primary);
-  text-align: left;
-}
-
-.fluido-lien-page i {
-  font-size: 16px;
-  flex-shrink: 0;
-}
 
 /* ─── BARRE DE RÉSULTAT COLLANTE ────────────────────────── */
 
@@ -3340,7 +3190,7 @@ input[type="number"] {
   max-width: 600px;
   z-index: 90;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   background: var(--primary-light);
   border: none;
@@ -13311,3 +13161,107 @@ button.perso-etape-num { cursor: pointer; }
 .perso-annuler:disabled, .perso-enregistrer:disabled { opacity: 0.55; cursor: default; }
 .perso-editeur button:focus-visible, .perso-editeur input:focus-visible { outline: 2px solid #9C8FE0; outline-offset: 2px; }
 .perso-editeur .perso-champ:focus-visible, .perso-materiel-ligne input:focus-visible, .perso-etape-titre-input:focus-visible { outline: none; }
+
+/* ─── Fluidothérapie : formules visibles, cartes (maquette) ─── */
+.fluido-contenu { gap: 22px; align-items: stretch; }
+.fluido-carte {
+  width: 100%; box-sizing: border-box; background: var(--bg-card);
+  border: 1px solid #E3E1EB; border-radius: 16px; padding: 14px 16px;
+}
+.fluido-patient { display: flex; flex-direction: column; gap: 6px; }
+.fluido-patient-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fluido-espece { flex: 0 1 170px; min-width: 140px; }
+.fluido-espece .selecteur-segments .segment { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+/* Poids : champ et kg | lb, à droite de l'espèce. */
+.fluido-poids-champ {
+  flex: 0 1 160px; min-width: 130px; display: flex; align-items: center; gap: 4px; height: 44px; box-sizing: border-box;
+  padding: 0 4px 0 12px; border: 1px solid #E2DDF3; border-radius: 999px; background: #F8F6FD;
+}
+.fluido-poids-champ:focus-within { border-color: #9C8FE0; background: #FFFFFF; }
+.fluido-poids-champ input {
+  flex: 1; min-width: 0; width: 100%; padding: 0; border: none; background: none; text-align: right;
+  font-family: var(--font); font-size: 17px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
+.fluido-poids-champ input::placeholder { font-size: 14px; font-weight: 500; color: var(--text-hint); }
+.fluido-poids-champ input:focus { outline: none; }
+.fluido-unites { display: flex; flex-shrink: 0; padding: 3px; border-radius: 999px; background: var(--accent-light); }
+.fluido-unites button {
+  min-width: 30px; height: 28px; padding: 0 7px; border: none; border-radius: 999px; background: none; cursor: pointer;
+  font-family: var(--font); font-size: 12.5px; font-weight: 600; color: var(--text-hint);
+}
+.fluido-unites button.actif { background: var(--primary); color: #FFFFFF; }
+.fluido-poids-kg { margin: 0; text-align: right; font-size: 12px; color: var(--text-hint); font-variant-numeric: tabular-nums; }
+.fluido-patient .fluido-erreur { margin: 0; text-align: right; }
+
+.fluido-entretien { display: flex; flex-direction: column; gap: 2px; padding: 16px; }
+.fluido-etiquette { font-size: 13px; font-weight: 500; color: var(--text-hint); }
+.fluido-entretien-valeur { font-size: 34px; font-weight: 700; line-height: 1.15; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.fluido-entretien-valeur span { font-size: 17px; font-weight: 600; }
+.fluido-entretien-jour { font-size: 12.5px; color: var(--text-hint); font-variant-numeric: tabular-nums; }
+
+.fluido-section { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.fluido-section-entete { margin: 0 2px; font-family: var(--font); font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--text-primary); }
+
+/* Formules : une rangée à choix chacune, avec sa valeur en ml/h. */
+.fluido-formules-liste { display: flex; flex-direction: column; gap: 8px; }
+.fluido-formule {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 12px 14px;
+  border: 1px solid #E3E1EB; border-radius: 14px; background: var(--bg-card); cursor: pointer;
+  text-align: left; font-family: var(--font); color: var(--text-primary);
+}
+.fluido-formule.actif { border-color: #8E80D8; background: #F6F4FD; box-shadow: inset 0 0 0 0.5px #8E80D8; }
+.fluido-radio { flex: 0 0 18px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #B9B6C8; background: #FFFFFF; }
+.fluido-formule.actif .fluido-radio { border: 5px solid #5E4BB0; }
+.fluido-formule-texte { flex: 1; min-width: 0; font-family: var(--font); font-size: 14px; font-weight: 500; color: var(--text-primary); }
+.fluido-formule-texte sup { font-size: 0.68em; line-height: 0; margin-left: 1px; }
+.fluido-formule-valeur { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fluido-formule.actif .fluido-formule-valeur { font-weight: 700; }
+
+.fluido-ajout { display: flex; flex-direction: column; gap: 12px; }
+
+/* Avec ce débit : gouttes (dépliable) et CRI (lien). */
+.fluido-outil { padding: 0; overflow: hidden; }
+.fluido-outil-entete {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 10px 14px;
+  border: none; background: none; cursor: pointer; text-align: left; font-family: var(--font); color: var(--text-primary);
+}
+.fluido-carte.fluido-outil--lien { padding: 10px 14px; border: 1px solid #E3E1EB; background: var(--bg-card); }
+.fluido-outil-icone {
+  flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  background: var(--accent-light); color: var(--primary); font-size: 18px;
+}
+.fluido-outil-titre { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; }
+.fluido-outil-chevron { flex-shrink: 0; color: #858BA0; font-size: 18px; }
+.fluido-outil-contenu { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-top: 1px solid #EEEDF3; }
+
+/* Gouttes : débit et facteur sur deux colonnes. */
+.fluido-gtts-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fluido-gtts-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fluido-gtts-etiquette { font-size: 13px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fluido-gtts-champ {
+  display: flex; align-items: center; gap: 6px; height: 44px; box-sizing: border-box; padding: 0 14px;
+  border: 1px solid #E2DDF3; border-radius: 999px; background: #F8F6FD;
+}
+.fluido-gtts-champ:focus-within { border-color: #9C8FE0; background: #FFFFFF; }
+.fluido-gtts-champ input {
+  flex: 1; min-width: 0; width: 100%; padding: 0; border: none; background: none;
+  font-family: var(--font); font-size: 16px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
+.fluido-gtts-champ input:focus { outline: none; }
+.fluido-gtts-champ span { flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--text-hint); }
+.fluido-facteurs { display: flex; height: 44px; box-sizing: border-box; padding: 4px; border-radius: 999px; background: var(--accent-light); }
+.fluido-facteurs button {
+  flex: 1; min-width: 0; padding: 0; border: none; border-radius: 999px; background: none; cursor: pointer;
+  font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--text-hint); font-variant-numeric: tabular-nums;
+}
+.fluido-facteurs button.actif { background: var(--primary); color: #FFFFFF; }
+.fluido-gtts-aides { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: -6px; }
+.fluido-gtts-aides .fluido-aide { margin: 0; }
+
+.fluido-avertissement { background: #F3F2F8; border-color: transparent; border-radius: 12px; color: var(--text-hint); font-size: 11.5px; }
+.fluido-avertissement .ti { color: var(--text-hint); }
+
+/* Barre du bas : « Débit total » au-dessus de la valeur. */
+.fluido-barre-textes { display: flex; flex-direction: column; line-height: 1.2; }
+.fluido-barre-etiquette { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.fluido-barre-valeur { display: inline-flex; align-items: baseline; gap: 8px; }

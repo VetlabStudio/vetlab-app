@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { t, decimal } from '../lib/i18n'
+import { t, decimal, enAnglais } from '../lib/i18n'
 import SelecteurEspece from '../components/SelecteurEspece'
 
 /* ─── TABLEAU DÉSHYDRATATION ──────────────────────────────
@@ -49,16 +50,19 @@ function rangeeDeshydratation(valeur) {
 }
 
 /* ─── FORMULES MAINTENANCE ──────────────────────────────── */
+/* label : la formule telle qu'affichée dans la liste (le résultat est en ml/h),
+   dans la police de l'app ; l'exposant 0,75 en vrai exposant. */
+const EXPOSANT = <sup>{decimal('0.75')}</sup>
 const FORMULES = {
   chien: [
-    { id: 'resting', court: 'RER',      label: t('132 × (Poids en kg)⁰·⁷⁵ ÷ 24 = ml/h'), calc: p => 132 * Math.pow(p, 0.75) / 24 },
-    { id: 'simple',  court: 'Simple',   label: t('60 ml/kg/jour (2,5 ml/kg/h)'),          calc: p => (60 * p) / 24 },
-    { id: 'linear',  court: 'Linéaire', label: t('(30 × Poids en kg + 70) ÷ 24 = ml/h'),  calc: p => (30 * p + 70) / 24 },
+    { id: 'resting', court: 'RER',      label: <>132 × kg{EXPOSANT} ÷ 24</>, calc: p => 132 * Math.pow(p, 0.75) / 24 },
+    { id: 'simple',  court: 'Simple',   label: t('60 ml/kg/jour'),      calc: p => (60 * p) / 24 },
+    { id: 'linear',  court: 'Linéaire', label: '(30 × kg + 70) ÷ 24',   calc: p => (30 * p + 70) / 24 },
   ],
   chat: [
-    { id: 'resting', court: 'RER',      label: t('80 × (Poids en kg)⁰·⁷⁵ ÷ 24 = ml/h'),  calc: p => 80 * Math.pow(p, 0.75) / 24 },
-    { id: 'simple',  court: 'Simple',   label: t('40 ml/kg/jour (1,67 ml/kg/h)'),         calc: p => (40 * p) / 24 },
-    { id: 'linear',  court: 'Linéaire', label: t('(30 × Poids en kg + 70) ÷ 24 = ml/h'),  calc: p => (30 * p + 70) / 24 },
+    { id: 'resting', court: 'RER',      label: <>80 × kg{EXPOSANT} ÷ 24</>,  calc: p => 80 * Math.pow(p, 0.75) / 24 },
+    { id: 'simple',  court: 'Simple',   label: t('40 ml/kg/jour'),      calc: p => (40 * p) / 24 },
+    { id: 'linear',  court: 'Linéaire', label: '(30 × kg + 70) ÷ 24',   calc: p => (30 * p + 70) / 24 },
   ],
 }
 
@@ -72,6 +76,15 @@ function fmt(valeur, decimales = 1) {
   const arrondi = Math.round(valeur * Math.pow(10, decimales)) / Math.pow(10, decimales)
   return decimal(arrondi)
 }
+
+// Volume entier avec séparateur de milliers : « 1 859 ».
+function entier(valeur) {
+  return Math.round(valeur).toLocaleString(enAnglais ? 'en-CA' : 'fr-CA')
+}
+
+// « Réinitialiser » va dans l'en-tête de l'app, à droite du titre.
+const sansAbonnement = () => () => {}
+const lireEntete = () => document.querySelector('.header')
 
 const CLE_PREFS = 'fluido-prefs'
 
@@ -182,11 +195,9 @@ export default function Fluidotherapie() {
   const [espece, setEspece] = useState(prefsInitiales.espece || 'chien')
   const [poids, setPoids] = useState('')
   const [unitePoids, setUnitePoids] = useState(prefsInitiales.unitePoids || 'kg')
-  const [patientOuvert, setPatientOuvert] = useState(true)
 
   /* ─── ÉTAT : BESOINS ─────────────────────────────────── */
   const [formuleId, setFormuleId] = useState(prefsInitiales.formuleId || 'resting')
-  const [formulesOuvertes, setFormulesOuvertes] = useState(false)
   const [deshyActive, setDeshyActive] = useState(false)
   const [deshyChoix, setDeshyChoix] = useState(null)   // nombre, 'autre', ou null
   const [deshyAutre, setDeshyAutre] = useState('')
@@ -209,22 +220,7 @@ export default function Fluidotherapie() {
   const [annulation, setAnnulation] = useState(null)
   const [copie, setCopie] = useState(false)
 
-  const blocPatientRef = useRef(null)
-  // Vrai tant qu'un doigt ou un bouton de souris est appuyé.
-  const appuiEnCours = useRef(false)
-  useEffect(() => {
-    const debut = () => { appuiEnCours.current = true }
-    const fin = () => { appuiEnCours.current = false }
-    window.addEventListener('pointerdown', debut, true)
-    window.addEventListener('pointerup', fin, true)
-    window.addEventListener('pointercancel', fin, true)
-    return () => {
-      window.removeEventListener('pointerdown', debut, true)
-      window.removeEventListener('pointerup', fin, true)
-      window.removeEventListener('pointercancel', fin, true)
-    }
-  }, [])
-
+  const entete = useSyncExternalStore(sansAbonnement, lireEntete, () => null)
   /* ─── PRÉFÉRENCES PERSISTANTES ───────────────────────── */
   useEffect(() => {
     ecrirePrefs({ espece, unitePoids, formuleId })
@@ -304,11 +300,10 @@ export default function Fluidotherapie() {
   /* ─── RÉINITIALISATION ───────────────────────────────── */
   function reinitialiser() {
     setAnnulation({
-      poids, patientOuvert, deshyActive, deshyChoix, deshyAutre,
+      poids, deshyActive, deshyChoix, deshyAutre,
       pertesActive, pertesValeur, duree, gouttesOuvert, debitSaisi, facteurManuel,
     })
     setPoids('')
-    setPatientOuvert(true)
     setDeshyActive(false)
     setDeshyChoix(null)
     setDeshyAutre('')
@@ -324,7 +319,6 @@ export default function Fluidotherapie() {
   function annulerReinitialisation() {
     if (!annulation) return
     setPoids(annulation.poids)
-    setPatientOuvert(annulation.patientOuvert)
     setDeshyActive(annulation.deshyActive)
     setDeshyChoix(annulation.deshyChoix)
     setDeshyAutre(annulation.deshyAutre)
@@ -367,295 +361,279 @@ export default function Fluidotherapie() {
     }
   }
 
-  /* ─── COMPORTEMENT DU BLOC PATIENT ───────────────────── */
-  function replierPatient(e) {
-    if (blocPatientRef.current && e.relatedTarget && blocPatientRef.current.contains(e.relatedTarget)) return
-    if (!(poidsKg > 0)) return
-    /* Replier pendant l'appui faisait remonter la page sous le doigt : le
-       clic tombait à côté, et « + Déshydratation » ne réagissait pas au
-       premier appui. On replie donc une fois le clic terminé. */
-    const plier = () => setTimeout(() => setPatientOuvert(false), 0)
-    if (!appuiEnCours.current) { plier(); return }
-    const relache = new AbortController()
-    const apresClic = () => { relache.abort(); plier() }
-    window.addEventListener('pointerup', apresClic, { signal: relache.signal })
-    window.addEventListener('pointercancel', apresClic, { signal: relache.signal })
-  }
-
   const rangeeActive = pourcentDeshy > 0 ? rangeeDeshydratation(pourcentDeshy) : null
 
   return (
     <div className="page-calculateurs fluido-page">
 
-      {/* ─── BARRE DU HAUT ──────────────────────────────── */}
-      <div className="fluido-topbar">
+      {/* ─── RÉINITIALISER, DANS L'EN-TÊTE ──────────────── */}
+      {entete && createPortal(
         <button
+          type="button"
           className="fluido-reset"
           onClick={reinitialiser}
           disabled={!aDesDonnees}
           aria-label={t('Réinitialiser le calcul')}
         >
-          <i className="ti ti-refresh"></i>
+          <i className="ti ti-refresh" aria-hidden="true"></i>
           {t('Réinitialiser')}
-        </button>
-      </div>
+        </button>,
+        entete,
+      )}
 
-      <div className="calc-form">
+      <div className="calc-form fluido-contenu">
 
-        {/* ═══ BLOC 1 : PATIENT ═════════════════════════ */}
-        {patientOuvert ? (
-          <div className="fluido-bloc" ref={blocPatientRef} onBlur={replierPatient}>
-
-            <div className="champ">
-              <label>{t('Choisir l\'espèce')}</label>
+        {/* ═══ PATIENT : ESPÈCE ET POIDS SUR UNE LIGNE ═════ */}
+        <div className="fluido-carte fluido-patient">
+          <div className="fluido-patient-ligne">
+            <div className="fluido-espece">
               <SelecteurEspece valeur={espece} onChange={setEspece} />
             </div>
-
-            <div className="champ">
-              <label htmlFor="fluido-poids">{t('Poids de l\'animal')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <img src="/icone-poids.svg" alt="" />
-                </div>
-                <input
-                  id="fluido-poids"
-                  type="text"
-                  inputMode="decimal"
-                  value={poids}
-                  onChange={e => setPoids(e.target.value.replace(',', '.'))}
-                  placeholder={t('Ex: 10')}
-                />
-                <div className="radio-groupe">
-                  <button className={`radio-btn ${unitePoids === 'kg' ? 'active' : ''}`} onClick={() => setUnitePoids('kg')}>kg</button>
-                  <button className={`radio-btn ${unitePoids === 'lb' ? 'active' : ''}`} onClick={() => setUnitePoids('lb')}>lb</button>
-                </div>
+            <div className="fluido-poids-champ">
+              <input
+                id="fluido-poids"
+                type="text"
+                inputMode="decimal"
+                value={poids}
+                onChange={e => setPoids(e.target.value.replace(',', '.'))}
+                placeholder={t('Poids')}
+                aria-label={t('Poids de l\'animal')}
+              />
+              <div className="fluido-unites" role="radiogroup" aria-label={t('Unité de poids')}>
+                {['kg', 'lb'].map(u => (
+                  <button
+                    key={u}
+                    type="button"
+                    role="radio"
+                    aria-checked={unitePoids === u}
+                    className={unitePoids === u ? 'actif' : ''}
+                    onClick={() => setUnitePoids(u)}
+                  >
+                    {u}
+                  </button>
+                ))}
               </div>
-              {poids !== '' && poidsKg <= 0 && (
-                <p className="fluido-erreur">{t('Poids invalide, entrez une valeur supérieure à 0.')}</p>
-              )}
-              {unitePoids === 'lb' && poidsKg > 0 && (
-                <p className="range-hint">{t('Soit {kg} kg', { kg: fmt(poidsKg, 2) })}</p>
-              )}
             </div>
-
           </div>
-        ) : (
-          <button className="fluido-resume" onClick={() => setPatientOuvert(true)}>
-            <img src={espece === 'chat' ? '/icone-chat.svg' : '/icone-chien.svg'} alt="" className="fluido-resume-icone" />
-            <span className="fluido-resume-texte">
-              {espece === 'chat' ? t('Chat') : t('Chien')}, {decimal(poids)} {unitePoids}
-            </span>
-            <i className="ti ti-pencil"></i>
-          </button>
-        )}
+          {poids !== '' && poidsKg <= 0 && (
+            <p className="fluido-erreur">{t('Poids invalide, entrez une valeur supérieure à 0.')}</p>
+          )}
+          {unitePoids === 'lb' && poidsKg > 0 && (
+            <p className="fluido-poids-kg">{t('Soit {kg} kg', { kg: decimal(poidsKg.toFixed(1)) })}</p>
+          )}
+        </div>
 
-        {/* ═══ BLOC 2 : BESOINS ═════════════════════════ */}
         {poidsKg > 0 && (
-          <div className="fluido-bloc">
-
-            <div className="fluido-ligne-principale">
-              <span>{t('Entretien')}</span>
-              <strong>{fmt(maintenance)} ml/h</strong>
+          <>
+            {/* ═══ DÉBIT D'ENTRETIEN ════════════════════════ */}
+            <div className="fluido-carte fluido-entretien">
+              <span className="fluido-etiquette">{t('Débit d\'entretien')}</span>
+              <strong className="fluido-entretien-valeur">{fmt(maintenance)} <span>ml/h</span></strong>
+              <span className="fluido-entretien-jour">{t('{ml} ml par 24 h', { ml: entier(maintenance * 24) })}</span>
             </div>
 
-            <button className="fluido-lien" onClick={() => setFormulesOuvertes(o => !o)}>
-              {t(formuleActive.court)} · {formulesOuvertes ? t('masquer les formules') : t('changer de formule')}
-            </button>
-
-            {formulesOuvertes && (
-              <>
-                <div className="fluido-formules">
-                  {FORMULES[espece].map(f => (
-                    <button
-                      key={f.id}
-                      className={`fluido-formule-btn ${formuleId === f.id ? 'actif' : ''}`}
-                      onClick={() => setFormuleId(f.id)}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}>
+            {/* ═══ FORMULE, TOUJOURS VISIBLE ════════════════ */}
+            <section className="fluido-section">
+              <h2 className="fluido-section-entete">{t('Formule')}</h2>
+              <div className="fluido-formules-liste" role="radiogroup" aria-label={t('Formule')}>
+                {FORMULES[espece].map(f => (
                   <button
-                    onClick={() => setFormulesOuvertes(false)}
-                    style={{
-                      background: 'var(--bg-secondary)', border: '1.5px solid var(--border)',
-                      cursor: 'pointer', borderRadius: '50%',
-                      width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: 'var(--text-secondary)', fontSize: 18, flexShrink: 0,
-                    }}
-                    title={t('Fermer')}
+                    key={f.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={formuleActive.id === f.id}
+                    className={`fluido-formule${formuleActive.id === f.id ? ' actif' : ''}`}
+                    onClick={() => setFormuleId(f.id)}
                   >
-                    <i className="ti ti-chevron-up"></i>
+                    <span className="fluido-radio" aria-hidden="true"></span>
+                    <span className="fluido-formule-texte">{f.label}</span>
+                    <span className="fluido-formule-valeur">{decimal(f.calc(poidsKg).toFixed(1))}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* ═══ AJOUTER AU DÉBIT ═════════════════════════ */}
+            <section className="fluido-section">
+              <h2 className="fluido-section-entete">{t('Ajouter au débit')}</h2>
+              <div className="fluido-chips">
+                <button
+                  type="button"
+                  className={`fluido-chip ${deshyActive ? 'actif' : ''}`}
+                  onClick={() => setDeshyActive(a => !a)}
+                  aria-pressed={deshyActive}
+                >
+                  {deshyActive
+                    ? <>{t('Déshydratation')}{pourcentDeshy > 0 ? ` ${fmt(pourcentDeshy)} %` : ''} <i className="ti ti-x" aria-hidden="true"></i></>
+                    : <><i className="ti ti-plus" aria-hidden="true"></i>{t('Déshydratation')}</>}
+                </button>
+                <button
+                  type="button"
+                  className={`fluido-chip ${pertesActive ? 'actif' : ''}`}
+                  onClick={() => setPertesActive(a => !a)}
+                  aria-pressed={pertesActive}
+                >
+                  {pertesActive
+                    ? <>{t('Pertes')}{pertes > 0 ? ` ${fmt(pertes, 0)} ml` : ''} <i className="ti ti-x" aria-hidden="true"></i></>
+                    : <><i className="ti ti-plus" aria-hidden="true"></i>{t('Pertes en cours')}</>}
+                </button>
+              </div>
+
+              {deshyActive && (
+                <div className="fluido-carte fluido-ajout">
+                  <div className="fluido-bloc-titre">{t('Déshydratation')}</div>
+                  <div className="fluido-valeurs">
+                    {VALEURS_DESHY.map(v => (
+                      <button
+                        key={v}
+                        className={`fluido-valeur-btn ${deshyChoix === v ? 'actif' : ''}`}
+                        onClick={() => setDeshyChoix(v)}
+                      >
+                        {v} %
+                      </button>
+                    ))}
+                    <button
+                      className={`fluido-valeur-btn ${deshyChoix === 'autre' ? 'actif' : ''}`}
+                      onClick={() => setDeshyChoix('autre')}
+                    >
+                      {t('Autre')}
+                    </button>
+                  </div>
+
+                  {deshyChoix === 'autre' && (
+                    <div className="champ-input fluido-champ-compact">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={deshyAutre}
+                        onChange={e => setDeshyAutre(e.target.value.replace(',', '.'))}
+                        placeholder="0"
+                        aria-label={t('Pourcentage de déshydratation')}
+                      />
+                      <span className="unite-fixe">%</span>
+                    </div>
+                  )}
+
+                  {rangeeActive && (
+                    <p className="fluido-signes">{rangeeActive.resume}</p>
+                  )}
+
+                  {deficitFluide > 0 && (
+                    <p className="range-hint">{t('Déficit en fluide :')} <strong>{fmt(deficitFluide, 0)} ml</strong></p>
+                  )}
+
+                  <button className="fluido-lien" onClick={() => setPopupDeshy(true)}>
+                    {t('Voir le tableau complet')}
                   </button>
                 </div>
-              </>
-            )}
+              )}
 
-            <div className="fluido-chips">
-              <button
-                className={`fluido-chip ${deshyActive ? 'actif' : ''}`}
-                onClick={() => setDeshyActive(a => !a)}
-              >
-                {deshyActive
-                  ? <>{t('Déshydratation')}{pourcentDeshy > 0 ? ` ${fmt(pourcentDeshy)} %` : ''} <i className="ti ti-x"></i></>
-                  : <>{t('+ Déshydratation')}</>}
-              </button>
-              <button
-                className={`fluido-chip ${pertesActive ? 'actif' : ''}`}
-                onClick={() => setPertesActive(a => !a)}
-              >
-                {pertesActive
-                  ? <>{t('Pertes')}{pertes > 0 ? ` ${fmt(pertes, 0)} ml` : ''} <i className="ti ti-x"></i></>
-                  : <>{t('+ Pertes en cours')}</>}
-              </button>
-            </div>
-
-            {deshyActive && (
-              <div className="fluido-sous-bloc">
-                <div className="fluido-valeurs">
-                  {VALEURS_DESHY.map(v => (
-                    <button
-                      key={v}
-                      className={`fluido-valeur-btn ${deshyChoix === v ? 'actif' : ''}`}
-                      onClick={() => setDeshyChoix(v)}
-                    >
-                      {v} %
-                    </button>
-                  ))}
-                  <button
-                    className={`fluido-valeur-btn ${deshyChoix === 'autre' ? 'actif' : ''}`}
-                    onClick={() => setDeshyChoix('autre')}
-                  >
-                    {t('Autre')}
-                  </button>
-                </div>
-
-                {deshyChoix === 'autre' && (
+              {pertesActive && (
+                <div className="fluido-carte fluido-ajout">
+                  <div className="fluido-bloc-titre">{t('Pertes en cours')}</div>
                   <div className="champ-input fluido-champ-compact">
                     <input
                       type="text"
                       inputMode="decimal"
-                      value={deshyAutre}
-                      onChange={e => setDeshyAutre(e.target.value.replace(',', '.'))}
+                      value={pertesValeur}
+                      onChange={e => setPertesValeur(e.target.value.replace(',', '.'))}
                       placeholder="0"
-                      aria-label={t('Pourcentage de déshydratation')}
+                      aria-label={t('Volume des pertes en cours')}
                     />
-                    <span className="unite-fixe">%</span>
+                    <span className="unite-fixe">ml</span>
                   </div>
-                )}
-
-                {rangeeActive && (
-                  <p className="fluido-signes">{rangeeActive.resume}</p>
-                )}
-
-                {deficitFluide > 0 && (
-                  <p className="range-hint">{t('Déficit en fluide :')} <strong>{fmt(deficitFluide, 0)} ml</strong></p>
-                )}
-
-                <button className="fluido-lien" onClick={() => setPopupDeshy(true)}>
-                  {t('Voir le tableau complet')}
-                </button>
-              </div>
-            )}
-
-            {pertesActive && (
-              <div className="fluido-sous-bloc">
-                <div className="champ-input fluido-champ-compact">
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={pertesValeur}
-                    onChange={e => setPertesValeur(e.target.value.replace(',', '.'))}
-                    placeholder="0"
-                    aria-label={t('Volume des pertes en cours')}
-                  />
-                  <span className="unite-fixe">ml</span>
+                  <p className="fluido-aide">{t('Volume estimé à remplacer sur la durée de correction.')}</p>
                 </div>
-                <p className="fluido-aide">{t('Volume estimé à remplacer sur la durée de correction.')}</p>
-              </div>
-            )}
+              )}
 
-          </div>
+              {aRemplacer && (
+                <div className="fluido-carte fluido-ajout">
+                  <div className="fluido-bloc-titre">{t('Remplacer le déficit sur')}</div>
+                  <div className="fluido-valeurs">
+                    {DUREES.map(h => (
+                      <button
+                        key={h}
+                        className={`fluido-valeur-btn ${duree === h ? 'actif' : ''}`}
+                        onClick={() => setDuree(h)}
+                      >
+                        {h} h
+                      </button>
+                    ))}
+                  </div>
+                  <div className="champ-input fluido-champ-compact">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={duree}
+                      onChange={e => setDuree(Math.max(0, parseFloat(e.target.value.replace(',', '.')) || 0))}
+                      aria-label={t('Durée de correction en heures')}
+                    />
+                    <span className="unite-fixe">h</span>
+                  </div>
+                </div>
+              )}
+            </section>
+          </>
         )}
 
-        {/* ═══ BLOC 3 : DURÉE ═══════════════════════════ */}
-        {poidsKg > 0 && aRemplacer && (
-          <div className="fluido-bloc">
-            <div className="fluido-bloc-titre">{t('Remplacer le déficit sur')}</div>
-            <div className="fluido-valeurs">
-              {DUREES.map(h => (
-                <button
-                  key={h}
-                  className={`fluido-valeur-btn ${duree === h ? 'actif' : ''}`}
-                  onClick={() => setDuree(h)}
-                >
-                  {h} h
-                </button>
-              ))}
-            </div>
-            <div className="champ-input fluido-champ-compact">
-              <input
-                type="text"
-                inputMode="numeric"
-                value={duree}
-                onChange={e => setDuree(Math.max(0, parseFloat(e.target.value.replace(',', '.')) || 0))}
-                aria-label={t('Durée de correction en heures')}
-              />
-              <span className="unite-fixe">h</span>
-            </div>
-          </div>
-        )}
+        {/* ═══ AVEC CE DÉBIT : GOUTTES, CRI ═════════════════ */}
+        <section className="fluido-section">
+          {debitHoraire > 0 && <h2 className="fluido-section-entete">{t('Avec ce débit')}</h2>}
 
-        {/* ═══ SECTION REPLIABLE : GOUTTES ══════════════ */}
-        <div className="fluido-repliable">
-          <button className="fluido-repliable-header" onClick={() => setGouttesOuvert(o => !o)}>
-            <span>{t('Convertisseur en gouttes')}</span>
-            <i className={`ti ti-chevron-${gouttesOuvert ? 'up' : 'down'}`}></i>
-          </button>
+          <div className={`fluido-carte fluido-outil${gouttesOuvert ? ' ouvert' : ''}`}>
+            <button type="button" className="fluido-outil-entete" onClick={() => setGouttesOuvert(o => !o)} aria-expanded={gouttesOuvert}>
+              <span className="fluido-outil-icone" aria-hidden="true"><i className="ti ti-droplet"></i></span>
+              <span className="fluido-outil-titre">{t('Convertir en gouttes par minute')}</span>
+              <i className={`ti ti-chevron-${gouttesOuvert ? 'up' : 'down'} fluido-outil-chevron`} aria-hidden="true"></i>
+            </button>
 
-          {gouttesOuvert && (
-            <div className="fluido-repliable-contenu">
-
-              <div className="champ">
-                <label htmlFor="fluido-debit-gtts">{t('Débit utilisé')}</label>
-                <div className="champ-input">
-                  <div className="champ-icone-wrapper">
-                    <img src="/icone-debit.svg" alt="" />
+            {gouttesOuvert && (
+              <div className="fluido-outil-contenu">
+              {/* Débit et facteur côte à côte ; les aides dessous, sur toute la largeur. */}
+              <div className="fluido-gtts-grille">
+                <div className="fluido-gtts-col">
+                  <label htmlFor="fluido-debit-gtts" className="fluido-gtts-etiquette">{t('Débit utilisé')}</label>
+                  <div className="fluido-gtts-champ">
+                    <input
+                      id="fluido-debit-gtts"
+                      type="text"
+                      inputMode="decimal"
+                      value={debitSaisi !== '' ? debitSaisi : (debitHoraire > 0 ? fmt(debitHoraire) : '')}
+                      onChange={e => setDebitSaisi(e.target.value.replace(',', '.'))}
+                      placeholder="0"
+                    />
+                    <span>ml/h</span>
                   </div>
-                  <input
-                    id="fluido-debit-gtts"
-                    type="text"
-                    inputMode="decimal"
-                    value={debitSaisi !== '' ? debitSaisi : (debitHoraire > 0 ? fmt(debitHoraire) : '')}
-                    onChange={e => setDebitSaisi(e.target.value.replace(',', '.'))}
-                    placeholder="ml/h"
-                  />
-                  <span className="unite-fixe">ml/h</span>
                 </div>
+                <div className="fluido-gtts-col">
+                  <span id="fluido-facteur" className="fluido-gtts-etiquette">{t('Facteur du perfuseur')}</span>
+                  <div className="fluido-facteurs" role="radiogroup" aria-labelledby="fluido-facteur">
+                    {[10, 15, 20, 60].map(f => (
+                      <button
+                        key={f}
+                        type="button"
+                        role="radio"
+                        aria-checked={facteurGtts === f}
+                        aria-label={`${f} gtt/ml`}
+                        className={facteurGtts === f ? 'actif' : ''}
+                        onClick={() => setFacteurManuel(f)}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="fluido-gtts-aides">
                 {debitSaisi === '' && debitHoraire > 0 && (
                   <p className="fluido-aide">{t('Repris du calcul ci-dessus.')}</p>
                 )}
                 {debitSaisi !== '' && debitHoraire > 0 && (
                   <button className="fluido-lien" onClick={() => setDebitSaisi('')}>
-                    Rétablir le débit calculé ({fmt(debitHoraire)} ml/h)
+                    {t('Rétablir le débit calculé ({d} ml/h)', { d: fmt(debitHoraire) })}
                   </button>
                 )}
-              </div>
-
-              <div className="champ">
-                <label>{t('Facteur du perfuseur')}</label>
-                <div className="fluido-valeurs">
-                  {[10, 15, 20, 60].map(f => (
-                    <button
-                      key={f}
-                      className={`fluido-valeur-btn ${facteurGtts === f ? 'actif' : ''}`}
-                      onClick={() => setFacteurManuel(f)}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
                 <p className="fluido-aide">
                   {debitPourGtts > 0 && debitPourGtts < 100
                     ? t('Débit sous 100 ml/h, microgoutteur recommandé (60 gtt/ml).')
@@ -699,26 +677,28 @@ export default function Fluidotherapie() {
                 </div>
               )}
 
-            </div>
+              </div>
+            )}
+          </div>
+
+          {debitHoraire > 0 && (
+            <button
+              type="button"
+              className="fluido-carte fluido-outil-entete fluido-outil--lien"
+              onClick={() => navigate('/calculateurs/cri', {
+                state: { debit: Math.round(debitHoraire * 100) / 100, poidsKg, espece },
+              })}
+            >
+              <span className="fluido-outil-icone" aria-hidden="true"><i className="ti ti-vaccine"></i></span>
+              <span className="fluido-outil-titre">{t('Calculer une médication en CRI')}</span>
+              <i className="ti ti-chevron-right fluido-outil-chevron" aria-hidden="true"></i>
+            </button>
           )}
-        </div>
+        </section>
 
-        {/* ═══ LIEN VERS LE CRI ═════════════════════════ */}
-        {debitHoraire > 0 && (
-          <button
-            className="fluido-lien-page"
-            onClick={() => navigate('/calculateurs/cri', {
-              state: { debit: Math.round(debitHoraire * 100) / 100, poidsKg, espece },
-            })}
-          >
-            <span>{t('Calculer une médication en CRI avec ce débit')}</span>
-            <i className="ti ti-chevron-right"></i>
-          </button>
-        )}
-
-        <div className="calc-avertissement">
-          <i className="ti ti-alert-circle"></i>
-          {t('Valide toujours le dosage avec le vétérinaire responsable avant d\'administrer. Ce calculateur est un outil d\'aide, votre jugement clinique prime en tout temps.')}
+        <div className="calc-avertissement fluido-avertissement">
+          <i className="ti ti-info-circle" aria-hidden="true"></i>
+          <span>{t('Valide toujours le dosage avec le vétérinaire responsable avant d\'administrer. Ce calculateur est un outil d\'aide ; ton jugement clinique prime en tout temps.')}</span>
         </div>
 
       </div>
@@ -726,8 +706,13 @@ export default function Fluidotherapie() {
       {/* ═══ BARRE DE RÉSULTAT COLLANTE ═══════════════════ */}
       {debitHoraire > 0 && (
         <button className="fluido-barre" onClick={() => setDetailOuvert(true)}>
-          <span className="fluido-barre-valeur">{fmt(debitHoraire)} ml/h</span>
-          {aRemplacer && <span className="fluido-barre-detail">{t('pendant {d} h', { d: duree })}</span>}
+          <span className="fluido-barre-textes">
+            <span className="fluido-barre-etiquette">{t('Débit total')}</span>
+            <span className="fluido-barre-valeur">
+              {fmt(debitHoraire)} ml/h
+              {aRemplacer && <span className="fluido-barre-detail">{t('pendant {d} h', { d: duree })}</span>}
+            </span>
+          </span>
           {/* Le mot dit qu'un appui ouvre le détail du calcul ; la flèche seule passait inaperçue. */}
           <span className="fluido-barre-ouvrir">
             {t('Détails')}
