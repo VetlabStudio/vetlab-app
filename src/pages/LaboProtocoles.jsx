@@ -5,7 +5,8 @@ import { TitreContext } from '../context/NavigationContext'
 import { useProfil } from '../context/ProfilContext'
 import PopupPro from '../components/PopupPro'
 import { t, enLangue } from '../lib/i18n'
-import { PageGabarit, GroupeGabarit, ActionGabarit, LigneProcedure } from '../components/GabaritSection'
+import { PageGabarit, GroupeGabarit, ActionGabarit, LigneProcedure, PastilleProtocole } from '../components/GabaritSection'
+import { chargerProtocolesLabo } from '../lib/protocolesLabo'
 
 export default function LaboProtocoles() {
   const navigate = useNavigate()
@@ -21,34 +22,13 @@ export default function LaboProtocoles() {
   useEffect(() => {
     let actif = true
     async function chargerDonnees() {
-      const { data: { user } } = await supabase.auth.getUser()
-
-      const [{ data: cat }, { data: protos }, { data: protosPersonnel }] = await Promise.all([
+      const [{ data: cat }, liste] = await Promise.all([
         supabase.from('labo_categories').select('*').eq('id', categorieId).single(),
-        supabase.from('labo_protocoles').select('*').eq('categorie_id', categorieId).order('ordre'),
-        // Protocoles personnels : créés par cet utilisateur, sans association à une équipe
-        supabase.from('labo_protocoles_user').select('*').eq('user_id', user.id).is('equipe_id', null).eq('categorie_id', categorieId).order('ordre'),
+        chargerProtocolesLabo(categorieId, { estEquipe, teamId }),
       ])
-
-      // Protocoles d'équipe : partagés avec toute l'équipe (visibles par tous les membres)
-      let protosEquipe = []
-      if (estEquipe && teamId) {
-        const { data } = await supabase
-          .from('labo_protocoles_user')
-          .select('*')
-          .eq('equipe_id', teamId)
-          .eq('categorie_id', categorieId)
-          .order('ordre')
-        protosEquipe = data || []
-      }
-
       if (!actif) return
       if (cat?.nom) setTitreCustom(enLangue(cat, ['nom']).nom)
-      setProtocoles([
-        ...(protos || []).map(p => ({ ...enLangue(p, ['titre']), type: 'base' })),
-        ...(protosPersonnel || []).map(p => ({ ...p, type: 'user', badge: 'personnel' })),
-        ...protosEquipe.map(p => ({ ...p, type: 'user', badge: 'equipe' })),
-      ])
+      setProtocoles(liste)
       setLoading(false)
     }
     chargerDonnees()
@@ -78,9 +58,7 @@ export default function LaboProtocoles() {
             titre={p.titre}
             domaine="bleu"
             onClick={() => navigate(`/labo/protocole/${p.id}?type=${p.type}`)}
-            badge={p.badge === 'equipe'
-              ? <span className="gabarit-pastille">{t('Équipe')}</span>
-              : p.badge === 'personnel' && <span className="gabarit-pastille gabarit-pastille--perso">{t('Personnel')}</span>}
+            badge={<PastilleProtocole badge={p.badge} />}
           />
         ))}
         {protocoles.length === 0 && (

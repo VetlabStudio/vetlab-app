@@ -12,7 +12,7 @@ import Minuteur from '../components/Minuteur'
 import { GroupeGabarit, LigneReference } from '../components/GabaritSection'
 import { SECTIONS_LABO, SECTION_LABO_DEFAUT } from '../data/sectionsLabo'
 import { minuteurEtape, minuteurInitial, contenuEtape } from '../lib/etapes'
-import { ChampAttention, ChampMinuteur } from '../components/ChampsEtape'
+import EditeurProtocole from '../components/EditeurProtocole'
 
 /* Cases cochées (matériel, étapes faites), gardées le temps de la
    session de l'app : on peut aller voir une référence et revenir. */
@@ -31,10 +31,13 @@ export default function LaboProtocoleDetail() {
   const [materiel, setMateriel] = useState([])
   const [loading, setLoading] = useState(true)
   const [modeEdit, setModeEdit] = useState(false)
-  const [showReorganiser, setShowReorganiser] = useState(false)
+  const [etapesRetirees, setEtapesRetirees] = useState([])
   const { setTitreCustom } = useContext(TitreContext)
   const [showProMsg, setShowProMsg] = useState(false)
-  const { estPro, roleEquipe } = useProfil()
+  const { estPro, roleEquipe, estEquipe, teamId } = useProfil()
+  /* En mode équipe, le propriétaire et les admins personnalisent pour
+     toute la clinique ; sinon, la copie est personnelle. */
+  const pourClinique = !!(estEquipe && teamId && (roleEquipe === 'admin' || roleEquipe === 'proprietaire'))
   const [showConfirmSupprimer, setShowConfirmSupprimer] = useState(false)
 
   // Incrémenté pour relire le protocole (après un enregistrement ou une annulation).
@@ -126,6 +129,7 @@ export default function LaboProtocoleDetail() {
   // Le minuteur affiché devient un réglage visible et modifiable.
   function passerEnEdition() {
     setEtapes(prev => prev.map(e => ({ ...e, minuteur: minuteurInitial(e) })))
+    setEtapesRetirees([])
     setModeEdit(true)
   }
 
@@ -136,15 +140,19 @@ export default function LaboProtocoleDetail() {
 
   async function sauvegarderModifications() {
   const { data: { user } } = await supabase.auth.getUser()
+  // L'ordre suit la liste affichée dans l'éditeur.
+  const etapesOrdonnees = etapes.map((e, i) => ({ ...e, ordre: i }))
 
   if (type === 'base') {
   // Vérifier si une copie existe déjà
-  const { data: existant } = await supabase
+  let requeteExistant = supabase
     .from('labo_protocoles_user')
     .select('*')
-    .eq('user_id', user.id)
     .eq('protocole_base_id', protocoleId)
-    .maybeSingle()
+  requeteExistant = pourClinique
+    ? requeteExistant.eq('equipe_id', teamId)
+    : requeteExistant.eq('user_id', user.id).is('equipe_id', null)
+  const { data: existant } = await requeteExistant.limit(1).maybeSingle()
 
   let protoUser = existant
 
@@ -155,6 +163,7 @@ export default function LaboProtocoleDetail() {
         user_id: user.id,
         categorie_id: protocole.categorie_id,
         protocole_base_id: protocoleId,
+        ...(pourClinique && { equipe_id: teamId }),
         titre: protocole.titre,
         description: materiel.filter(m => m.trim()).join('\n'),
       })
@@ -176,7 +185,7 @@ export default function LaboProtocoleDetail() {
     // Supprimer les anciennes étapes et réinsérer
     await supabase.from('labo_etapes_user_custom').delete().eq('protocole_user_id', protoUser.id)
   }
-  for (const etape of etapes) {
+  for (const etape of etapesOrdonnees) {
     await supabase.from('labo_etapes_user_custom').insert({
       protocole_user_id: protoUser.id,
       ordre: etape.ordre,
@@ -197,7 +206,12 @@ export default function LaboProtocoleDetail() {
       description: materiel.filter(m => m.trim()).join('\n')
     }).eq('id', protocoleId)
 
-    for (const etape of etapes) {
+    for (const id of etapesRetirees) {
+      await supabase.from('labo_etapes_user_custom').delete().eq('id', id)
+    }
+    setEtapesRetirees([])
+
+    for (const etape of etapesOrdonnees) {
       if (etape.id?.toString().startsWith('new-')) {
         await supabase.from('labo_etapes_user_custom').insert({
           protocole_user_id: protocoleId,
@@ -225,30 +239,11 @@ export default function LaboProtocoleDetail() {
   recharger()
 }
 
-  function ajouterEtape() {
-    setEtapes(prev => [...prev, {
-      id: `new-${Date.now()}`,
-      titre: t('Étape {n}', { n: prev.length + 1 }),
-      description: '',
-      attention: '',
-      minuteur: 0,
-      visible: true,
-      ordre: prev.length,
-      isNew: true,
-    }])
-  }
 async function supprimerProtocole() {
   await supabase.from('labo_etapes_user_custom').delete().eq('protocole_user_id', protocoleId)
   await supabase.from('labo_protocoles_user').delete().eq('id', protocoleId)
   navigate(-1)
 }
-  async function supprimerEtape(etapeId) {
-    if (type === 'user') {
-      await supabase.from('labo_etapes_user_custom').delete().eq('id', etapeId)
-    }
-    setEtapes(prev => prev.filter(e => e.id !== etapeId))
-  }
-
   if (loading) return <div className="admin-loading">{t('Chargement...')}</div>
   if (!protocole) return <div className="admin-vide">{t('Protocole introuvable')}</div>
 
@@ -278,79 +273,26 @@ async function supprimerProtocole() {
         <div className="protocole-actions-vue">{actionModifier}</div>
       )}
 
-      {/* ─── ACTIONS (mode édition) ─────────── */}
+      {/* ─── PERSONNALISER / MODIFIER (plein écran) ─── */}
       {modeEdit && (
-        <div className="labo-actions">
-          <button className="labo-btn-secondary" onClick={() => { setModeEdit(false); recharger() }}>
-            {t('Annuler')}
-          </button>
-          <button className="labo-btn-reorganiser" onClick={() => setShowReorganiser(true)}>
-            {t('Réorganiser')}
-          </button>
-          <button className="labo-btn-primary" onClick={sauvegarderModifications}>
-            {t('Enregistrer')}
-          </button>
-        </div>
-      )}
-
-      {/* ─── TITRE ──────────────────────────── */}
-{modeEdit && (
-  <div className="champ">
-    <label>{t('Titre du protocole')}</label>
-    <div className="champ-input">
-      <input
-        type="text"
-        value={protocole?.titre || ''}
-        onChange={e => setProtocole(prev => ({ ...prev, titre: e.target.value }))}
-        placeholder={t('Titre du protocole')}
-      />
-    </div>
-  </div>
-)}
-
-      {/* ─── MATÉRIEL ───────────────────────── */}
-      {modeEdit && (
-        <div className="labo-etape-card" style={{ padding: 14 }}>
-          <h3 className="labo-etape-titre" style={{ margin: '0 0 12px 0' }}>{t('Liste de matériel')}</h3>
-          {modeEdit ? (
-            <>
-              <div className="labo-materiel-liste">
-                {materiel.map((item, index) => (
-                  <div key={index} className="labo-materiel-item">
-                    <span className="labo-materiel-puce">•</span>
-                    <input
-                      type="text"
-                      className="labo-materiel-input"
-                      value={item}
-                      onChange={e => setMateriel(prev => prev.map((m, i) => i === index ? e.target.value : m))}
-                      placeholder={`Item ${index + 1}`}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          setMateriel(prev => [...prev, ''])
-                        }
-                      }}
-                    />
-                    {materiel.length > 1 && (
-                      <button className="labo-btn-supprimer" onClick={() => setMateriel(prev => prev.filter((_, i) => i !== index))}>
-                        <i className="ti ti-trash"></i>
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-              <button className="labo-btn-ajouter-etape" style={{ marginTop: 8 }} onClick={() => setMateriel(prev => [...prev, ''])}>
-                <i className="ti ti-plus"></i> {t('Ajouter un item')}
-              </button>
-            </>
-          ) : (
-            <ul className="labo-materiel-affichage">
-              {materielAffiche.map((item, i) => (
-                <li key={i}>{item}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <EditeurProtocole
+          titre={type === 'base' ? t('Personnaliser le protocole') : t('Modifier le protocole')}
+          sousTitre={type === 'base' ? (pourClinique ? t('Copie modifiable pour ta clinique') : t('Copie modifiable pour toi'))
+            : protocole.equipe_id ? t('Visible par toute la clinique') : t('Visible seulement par toi')}
+          protocole={protocole}
+          setProtocole={setProtocole}
+          materiel={materiel}
+          setMateriel={setMateriel}
+          etapes={etapes}
+          setEtapes={setEtapes}
+          onAnnuler={() => { setModeEdit(false); recharger() }}
+          onEnregistrer={sauvegarderModifications}
+          onRetirerEtape={etape => {
+            // Étape déjà enregistrée : supprimée de la base seulement à l'enregistrement.
+            if (type === 'user' && !String(etape.id).startsWith('new-')) setEtapesRetirees(prev => [...prev, etape.id])
+          }}
+          onSupprimerProtocole={type === 'user' ? () => setShowConfirmSupprimer(true) : null}
+        />
       )}
 
       {/* ─── MATÉRIEL À COCHER (vue) ───────── */}
@@ -377,61 +319,7 @@ async function supprimerProtocole() {
       )}
 
       {/* ─── ÉTAPES ─────────────────────────── */}
-      {modeEdit ? (
-      <div className="labo-etapes">
-        {etapesVisibles.map((etape) => (
-          <div key={etape.id} className={`labo-etape-card ${!etape.visible ? 'masquee' : ''}`}>
-
-            {/* Titre */}
-            <input
-              className="labo-etape-titre-input"
-              value={etape.titre}
-              onChange={e => setEtapes(prev => prev.map(et =>
-                et.id === etape.id ? { ...et, titre: e.target.value } : et
-              ))}
-            />
-
-            {/* Description */}
-            <textarea
-              className="labo-etape-desc-input"
-              value={etape.description || ''}
-              onChange={e => setEtapes(prev => prev.map(et =>
-                et.id === etape.id ? { ...et, description: e.target.value } : et
-              ))}
-              placeholder={t('Description de l\'étape...')}
-              rows={3}
-            />
-            <div className="champs-etape">
-              <ChampAttention
-                valeur={etape.attention}
-                onChange={v => setEtapes(prev => prev.map(et => et.id === etape.id ? { ...et, attention: v } : et))}
-              />
-              <ChampMinuteur
-                valeur={etape.minuteur}
-                onChange={n => setEtapes(prev => prev.map(et => et.id === etape.id ? { ...et, minuteur: n } : et))}
-              />
-            </div>
-
-            {/* Actions edit */}
-            <div className="labo-etape-edit-actions">
-              <label className="labo-etape-visible">
-                <input
-                  type="checkbox"
-                  checked={etape.visible !== false}
-                  onChange={e => setEtapes(prev => prev.map(et =>
-                    et.id === etape.id ? { ...et, visible: e.target.checked } : et
-                  ))}
-                />
-                {t('Visible')}
-              </label>
-              <button className="labo-btn-supprimer" onClick={() => supprimerEtape(etape.id)}>
-  <i className="ti ti-trash"></i>
-</button>
-            </div>
-          </div>
-        ))}
-      </div>
-      ) : (
+      {!modeEdit && (
         <>
           <GroupeGabarit
             titre={t('Étapes')}
@@ -493,92 +381,10 @@ async function supprimerProtocole() {
         </>
       )}
 
-      {modeEdit && (
-      <div className="labo-etapes">
-        <button className="labo-btn-ajouter-etape" onClick={ajouterEtape}>
-          <i className="ti ti-plus"></i> {t('Ajouter une étape')}
-        </button>
-      </div>
-      )}
-      {/* ─── BOUTON ENREGISTRER BAS ─────────── */}
-{modeEdit && type === 'user' && (
-  <div className="labo-actions-bas" style={{ flexDirection: 'column', gap: 8 }}>
-    <div style={{ display: 'flex', gap: 8 }}>
-      <button className="labo-btn-secondary" onClick={() => { setModeEdit(false); recharger() }}>
-        {t('Annuler')}
-      </button>
-      <button className="labo-btn-primary" onClick={sauvegarderModifications}>
-        {t('Enregistrer')}
-      </button>
-    </div>
-    <button className="btn-supprimer-medicament" onClick={() => setShowConfirmSupprimer(true)}>
-      {t('Supprimer ce protocole')}
-    </button>
-  </div>
-)}
-{modeEdit && type === 'base' && (
-  <div className="labo-actions">
-    <button className="labo-btn-secondary" onClick={() => { setModeEdit(false); recharger() }}>
-      {t('Annuler')}
-    </button>
-    <button className="labo-btn-primary" onClick={sauvegarderModifications}>
-      {t('Enregistrer')}
-    </button>
-  </div>
-)}
-
       {type === 'base' && !modeEdit && (
         <SignalerErreur categorie="Protocole labo" page={protocole.titre} icone="ti-flask" />
       )}
 
-      {/* ─── MODAL RÉORGANISER ──────────────── */}
-      {showReorganiser && (
-  <div className="popup-overlay">
-    <div className="popup-card">
-      <div className="popup-header">
-        <span>{t('Réorganiser les étapes')}</span>
-        <button className="popup-close" onClick={() => setShowReorganiser(false)}>✕</button>
-      </div>
-      <p style={{ fontSize: 12, color: 'var(--text-hint)', marginBottom: 12 }}>
-        {t('Glisser pour réorganiser — cocher/décocher pour afficher/masquer')}
-      </p>
-      <div className="labo-reorganiser-liste">
-        {etapes.map((etape, index) => (
-          <div
-            key={etape.id}
-            className="labo-reorganiser-item"
-            draggable
-            onDragStart={e => e.dataTransfer.setData('text/plain', index)}
-            onDragOver={e => e.preventDefault()}
-            onDrop={e => {
-              e.preventDefault()
-              const from = parseInt(e.dataTransfer.getData('text/plain'))
-              const to = index
-              if (from === to) return
-              const nouvelles = [...etapes]
-              const [item] = nouvelles.splice(from, 1)
-              nouvelles.splice(to, 0, item)
-              setEtapes(nouvelles.map((e, i) => ({ ...e, ordre: i })))
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={etape.visible !== false}
-              onChange={e => setEtapes(prev => prev.map(et =>
-                et.id === etape.id ? { ...et, visible: e.target.checked } : et
-              ))}
-            />
-            <span className="labo-reorganiser-titre">{index + 1}. {etape.titre}</span>
-            <i className="ti ti-grip-vertical" style={{ color: 'var(--text-hint)', fontSize: 18, cursor: 'grab' }}></i>
-          </div>
-        ))}
-      </div>
-      <button className="labo-btn-primary" style={{ marginTop: 16, width: '100%' }} onClick={() => setShowReorganiser(false)}>
-        {t('Confirmer')}
-      </button>
-    </div>
-  </div>
-)}
 {showProMsg && <PopupPro onClose={() => setShowProMsg(false)} />}
       {showConfirmSupprimer && (
   <div className="popup-overlay" onClick={() => setShowConfirmSupprimer(false)}>

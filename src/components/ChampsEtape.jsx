@@ -22,7 +22,7 @@ export function ChampAttention({ valeur, onChange, etiquette, placeholder }) {
 }
 
 // valeur : minutes ; 0 ou vide = aucun minuteur.
-export function ChampMinuteur({ valeur, onChange }) {
+export function ChampMinuteur({ valeur, onChange, autoFocus = false }) {
   return (
     <label className="champ-minuteur">
       <i className="ti ti-clock" aria-hidden="true"></i>
@@ -33,6 +33,7 @@ export function ChampMinuteur({ valeur, onChange }) {
         min="0"
         max="600"
         step="1"
+        autoFocus={autoFocus}
         value={valeur || ''}
         placeholder={t('Aucun')}
         onChange={e => {

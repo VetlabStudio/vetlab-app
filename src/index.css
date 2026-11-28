@@ -13177,3 +13177,137 @@ summary:focus-visible {
   display: inline-flex; align-items: center; gap: 4px; padding: 0; background: none; border: none; cursor: pointer;
   font-family: var(--font); font-size: 13px; font-weight: 600; color: #5E4BB0;
 }
+
+/* ─── Personnaliser / modifier un protocole (plein écran) ─── */
+/* Même largeur que la colonne de l'app (body, 600 px sur ordinateur) :
+   couvre l'en-tête et la barre du bas. */
+.perso-editeur {
+  position: fixed; inset: 0; z-index: 150; margin: 0 auto; max-width: 600px;
+  display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg); color: var(--text-primary); font-family: var(--font);
+}
+.perso-entete { display: flex; align-items: center; gap: 14px; padding: calc(24px + env(safe-area-inset-top, 0px)) 16px 6px; }
+.perso-fermer {
+  flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; background: var(--primary); color: #FFFFFF; font-size: 20px;
+}
+.perso-entete-textes { min-width: 0; }
+.perso-titre { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.25; color: var(--text-primary); }
+.perso-sous-titre { margin: 2px 0 0; font-size: 12.5px; color: var(--text-hint); }
+
+.perso-contenu { flex: 1 0 auto; display: flex; flex-direction: column; gap: 22px; padding: 16px 16px 28px; }
+.perso-groupe { display: flex; flex-direction: column; }
+.perso-etiquette { margin: 0 2px 8px; }
+.perso-groupe-entete { align-items: center; }
+
+/* Champs : fond lavande, comme la maquette. */
+.perso-champ {
+  width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid #E2DDF3; border-radius: 12px;
+  background: #F8F6FD; font-family: var(--font); font-size: 14px; line-height: 1.45; color: var(--text-primary); resize: vertical;
+}
+.perso-champ:focus { outline: none; border-color: #9C8FE0; background: #FFFFFF; }
+
+.perso-icone {
+  flex: 0 0 auto; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+  padding: 0; border: none; border-radius: 50%; background: none; color: #858BA0; font-size: 18px; cursor: pointer;
+}
+.perso-icone:not(:disabled):active { background: #F0EEF6; }
+.perso-icone:disabled { opacity: 0.35; cursor: default; }
+.perso-icone--petit { width: 28px; height: 28px; font-size: 15px; }
+
+/* Matériel : une ligne par élément, X pour retirer. */
+.perso-materiel { background: var(--bg-card); border: 1px solid #E2DDF3; border-radius: 14px; padding: 0 4px 0 14px; }
+.perso-materiel-ligne { display: flex; align-items: center; gap: 8px; min-height: 46px; border-bottom: 1px solid #EEEBF6; }
+.perso-materiel-ligne:last-child { border-bottom: none; }
+.perso-materiel-ligne input {
+  flex: 1; min-width: 0; padding: 12px 0; border: none; background: none;
+  font-family: var(--font); font-size: 14px; color: var(--text-primary);
+}
+.perso-materiel-ligne input:focus { outline: none; }
+
+/* Étapes en accordéon. */
+.perso-etapes { display: flex; flex-direction: column; gap: 10px; }
+.perso-etape { background: var(--bg-card); border: 1px solid #E3E1EB; border-radius: 14px; }
+.perso-etape.ouverte { border-color: #A99DE4; box-shadow: 0 0 0 1px #A99DE4; }
+.perso-etape.masquee:not(.ouverte) { background: #FAFAFC; }
+.perso-etape-entete { display: flex; align-items: center; gap: 6px; min-height: 54px; padding: 6px 8px 6px 12px; box-sizing: border-box; }
+.perso-etape-num {
+  flex: 0 0 30px; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--domaine-clair, #D7EFE3); color: var(--domaine-fonce, #2D7656);
+  font-family: var(--font); font-size: 13px; font-weight: 700;
+}
+button.perso-etape-num { cursor: pointer; }
+.perso-etape.masquee .perso-etape-num { background: #ECEDF1; color: #9A9FB0; }
+.perso-etape-ouvrir {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 0;
+  border: none; background: none; text-align: left; cursor: pointer; font-family: var(--font); color: var(--text-primary);
+}
+.perso-etape-ouvrir:disabled { cursor: default; color: var(--text-primary); }
+.perso-etape-titre { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.perso-etape.masquee .perso-etape-titre { color: #9A9FB0; }
+.perso-puces { display: flex; gap: 6px; flex-shrink: 0; }
+.perso-puce {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+  background: #F0F1F5; color: #56617E; font-size: 11.5px; font-weight: 600; white-space: nowrap;
+}
+.perso-puce .ti { font-size: 13px; }
+.perso-chevron { flex-shrink: 0; color: #858BA0; font-size: 18px; }
+.perso-etape-titre-input {
+  flex: 1; min-width: 0; padding: 6px 2px; border: none; border-bottom: 1px solid transparent; background: none;
+  font-family: var(--font); font-size: 14.5px; font-weight: 600; color: var(--text-primary);
+}
+.perso-etape-titre-input:focus { outline: none; border-bottom-color: #A99DE4; }
+/* Corps aligné sur le titre, après la pastille du numéro. */
+.perso-etape-corps { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 14px 48px; }
+.perso-attention { padding: 10px 10px 12px 12px; }
+.perso-champ-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.perso-attention label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #8A4A1F; }
+.perso-attention .perso-champ { margin-top: 4px; background: #FFFFFF; border-color: #F0D8C6; }
+.perso-minuteur { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.perso-ajouts { display: flex; flex-wrap: wrap; gap: 8px; }
+.perso-ajout {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1.5px dashed #C7BEEC; border-radius: 999px;
+  background: none; cursor: pointer; font-family: var(--font); font-size: 12.5px; font-weight: 600; color: #5E4BB0;
+}
+.perso-ajout .ti { font-size: 14px; }
+
+/* Menu « ... » d'une étape. */
+.perso-menu-ancre { position: relative; }
+.perso-menu-fond { position: fixed; inset: 0; z-index: 1; padding: 0; border: none; background: transparent; cursor: default; }
+.perso-menu {
+  position: absolute; top: calc(100% + 4px); right: 0; z-index: 2; min-width: 200px; padding: 6px;
+  display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #E3E1EB; border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(33, 48, 88, 0.16);
+}
+.perso-menu button {
+  display: flex; align-items: center; gap: 10px; padding: 10px; border: none; border-radius: 8px; background: none;
+  text-align: left; cursor: pointer; font-family: var(--font); font-size: 14px; color: var(--text-primary);
+}
+.perso-menu button:active { background: #F4F2FA; }
+.perso-menu .ti { font-size: 17px; }
+.perso-menu .perso-menu-danger { color: var(--accent-red); }
+
+.perso-ajouter-etape { align-self: flex-start; margin: 14px 2px 0; }
+.perso-supprimer {
+  align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border: none; background: none;
+  cursor: pointer; font-family: var(--font); font-size: 13.5px; font-weight: 600; color: var(--accent-red);
+}
+
+/* Annuler / Enregistrer, toujours visibles en bas. */
+.perso-pied {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg); border-top: 1px solid #ECEAF2;
+}
+.perso-annuler {
+  padding: 12px 14px; border: none; background: none; cursor: pointer;
+  font-family: var(--font); font-size: 15px; font-weight: 600; color: var(--text-primary);
+}
+.perso-enregistrer {
+  flex: 1; height: 50px; border: none; border-radius: 999px; background: var(--primary); color: #FFFFFF; cursor: pointer;
+  font-family: var(--font); font-size: 15px; font-weight: 700;
+}
+.perso-annuler:disabled, .perso-enregistrer:disabled { opacity: 0.55; cursor: default; }
+.perso-editeur button:focus-visible, .perso-editeur input:focus-visible { outline: 2px solid #9C8FE0; outline-offset: 2px; }
+.perso-editeur .perso-champ:focus-visible, .perso-materiel-ligne input:focus-visible, .perso-etape-titre-input:focus-visible { outline: none; }

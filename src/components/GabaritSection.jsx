@@ -1,4 +1,5 @@
 import BadgePro from './BadgePro'
+import { t } from '../lib/i18n'
 
 /* ════════════════════════════════════════════════════════════
    GABARIT DES PAGES DE SECTION
@@ -53,6 +54,13 @@ export function LigneProcedure({ titre, detail, domaine = 'bleu', icone = 'ti-fi
       <i className="ti ti-chevron-right gabarit-chevron" aria-hidden="true"></i>
     </button>
   )
+}
+
+// Pastille d'un protocole en mode équipe : celui de la clinique ou le sien.
+export function PastilleProtocole({ badge }) {
+  if (badge === 'equipe') return <span className="gabarit-pastille">{t('Équipe')}</span>
+  if (badge === 'personnel') return <span className="gabarit-pastille gabarit-pastille--perso">{t('Personnel')}</span>
+  return null
 }
 
 // icone : une icône Tabler ; svg : une image en masque (même couleur que les icônes).
