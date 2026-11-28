@@ -110,13 +110,22 @@ input {
   z-index: 100;
   display: flex;
   align-items: center;
-  justify-content: center;
-  border-bottom: 1px solid var(--border);
+  /* Titre aligné à gauche, à côté du bouton retour, sans ligne sous l'en-tête. */
+  justify-content: flex-start;
+  gap: 14px;
+}
+
+.header-titre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  text-align: left;
 }
 
 .header-back {
-  position: absolute;
-  left: 1rem;
+  flex-shrink: 0;
   background: none;
   border: none;
   color: var(--text-primary);
@@ -13027,4 +13036,149 @@ summary:focus-visible {
 .abo-fenetre-equipe .abo-cta {
   margin-top: 0;
   border-radius: var(--radius-pill);
+}
+
+/* ─── Gabarit des pages de section (Labo, Dentisterie, ECG) ───
+   Procédures : cartes blanches, icône carrée à la couleur du domaine.
+   Références : cartes mauves, icône ronde blanche. */
+
+.gabarit-page { gap: 22px; padding-top: 18px; }
+.gabarit-groupe-entete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 2px 10px; }
+.gabarit-groupe-titre { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.gabarit-action {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  padding: 2px 0; background: none; border: none; cursor: pointer;
+  font-family: var(--font); font-size: 13px; font-weight: 600; color: #5E4BB0; white-space: nowrap;
+}
+.gabarit-action .ti { font-size: 14px; }
+.gabarit-liste { display: flex; flex-direction: column; gap: 10px; }
+.gabarit-ligne {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px;
+  padding: 12px 14px; border-radius: 16px; cursor: pointer; text-align: left;
+  font-family: var(--font); color: var(--text-primary); transition: filter 0.15s;
+}
+.gabarit-ligne:active { filter: brightness(0.97); }
+.gabarit-ligne--procedure { background: var(--bg-card); border: 1px solid #E3E1EB; }
+.gabarit-ligne--reference { background: var(--accent-light); border: 1px solid transparent; }
+.gabarit-icone {
+  flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; font-size: 18px;
+}
+.gabarit-icone--bleu    { background: #DCE3F7; color: #2E3F7A; }
+.gabarit-icone--vert    { background: #D7EFE3; color: #2D7656; }
+.gabarit-icone--jaune   { background: #F6F2B4; color: #6B6118; }
+.gabarit-icone--lavande { background: #E6DDF7; color: #57409A; }
+.gabarit-icone--rose    { background: #F6DCE3; color: #8A3550; }
+.gabarit-icone--gris    { background: #DFE6EC; color: #3A5468; }
+.gabarit-icone-rond {
+  flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; background: #FFFFFF;
+  display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--primary);
+}
+.gabarit-svg {
+  width: 20px; height: 20px; background-color: var(--primary);
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+}
+.gabarit-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gabarit-titre { font-size: 15px; font-weight: 500; line-height: 1.3; }
+.gabarit-detail { font-size: 12px; color: var(--text-hint); line-height: 1.3; }
+.gabarit-chevron { flex-shrink: 0; font-size: 16px; color: var(--text-hint); }
+.gabarit-pastille {
+  flex-shrink: 0; padding: 2px 8px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; color: var(--primary); background: rgba(37, 77, 86, 0.1);
+}
+.gabarit-pastille--perso { color: var(--text-hint); background: var(--bg-secondary); }
+
+/* ─── Gabarit d'un protocole (vue) ───
+   Couleur de la section : pastille, cases, cercles des étapes. */
+.protocole-page--bleu    { --domaine-fonce: #2E3F7A; --domaine-clair: #DCE3F7; }
+.protocole-page--vert    { --domaine-fonce: #2D7656; --domaine-clair: #D7EFE3; }
+.protocole-page--jaune   { --domaine-fonce: #6B6118; --domaine-clair: #F6F2B4; }
+.protocole-page--lavande { --domaine-fonce: #57409A; --domaine-clair: #E6DDF7; }
+.protocole-page--rose    { --domaine-fonce: #8A3550; --domaine-clair: #F6DCE3; }
+.protocole-page--gris    { --domaine-fonce: #3A5468; --domaine-clair: #DFE6EC; }
+.protocole-page { gap: 22px; }
+
+/* Section et source, collées sous le titre de l'en-tête, alignées sur lui. */
+.app-layout:has(.protocole-meta) .header { padding-bottom: 6px; }
+.protocole-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: -14px; padding-left: 55px; }
+.protocole-pastille { padding: 3px 10px; border-radius: 999px; background: var(--domaine-clair); color: var(--domaine-fonce); font-size: 12px; font-weight: 600; }
+.protocole-source { font-size: 12px; color: var(--text-hint); }
+
+.protocole-materiel { background: var(--bg-card); border: 1px solid #E3E1EB; border-radius: 16px; padding: 2px 14px; }
+.protocole-materiel-item {
+  display: flex; align-items: center; gap: 12px; min-height: 46px;
+  border-bottom: 1px solid #EEEDF3; font-size: 14px; color: var(--text-primary); cursor: pointer;
+}
+.protocole-materiel-item:last-child { border-bottom: none; }
+.protocole-materiel-item input { flex-shrink: 0; width: 20px; height: 20px; margin: 0; accent-color: var(--domaine-fonce); cursor: pointer; }
+.protocole-materiel-item.coche span { text-decoration: line-through; color: var(--text-hint); }
+.protocole-voir-plus {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 11px 0;
+  background: none; border: none; cursor: pointer;
+  font-family: var(--font); font-size: 13px; font-weight: 600; color: #5E4BB0;
+}
+
+.protocole-progression { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-hint); white-space: nowrap; }
+.protocole-etapes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.protocole-etape { position: relative; display: flex; gap: 14px; padding-bottom: 20px; }
+.protocole-etape:last-child { padding-bottom: 0; }
+/* Trait qui relie les cercles des étapes. */
+.protocole-etape:not(:last-child)::before {
+  content: ''; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; border-radius: 2px; background: #E3E1EB;
+}
+.protocole-etape-num {
+  position: relative; z-index: 1; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; border: none;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--domaine-clair); color: var(--domaine-fonce);
+  font-family: var(--font); font-size: 13px; font-weight: 700;
+}
+.protocole-etape.faite .protocole-etape-num { background: var(--domaine-fonce); color: #FFFFFF; font-size: 16px; }
+.protocole-etape-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 6px; }
+.protocole-etape-titre {
+  padding: 0; background: none; border: none; cursor: pointer; text-align: left;
+  font-family: var(--font); font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--text-primary);
+}
+.protocole-etape.faite .protocole-etape-titre { text-decoration: line-through; font-weight: 600; color: var(--text-hint); }
+.protocole-etape-texte { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-secondary); white-space: pre-line; }
+.protocole-attention {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%; box-sizing: border-box;
+  padding: 10px 12px; border-radius: 12px; background: #FBEDE3; color: #8A4A1F; font-size: 13px; line-height: 1.45;
+}
+.protocole-attention .ti { flex-shrink: 0; margin-top: 2px; }
+
+.minuteur {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: none; border-radius: 999px;
+  background: var(--primary); color: #FFFFFF; cursor: pointer;
+  font-family: var(--font); font-size: 13px; font-weight: 700;
+}
+.minuteur--actif { cursor: default; }
+.minuteur--termine { background: #2D7656; }
+.minuteur-temps { min-width: 40px; font-variant-numeric: tabular-nums; }
+.minuteur-arreter {
+  padding: 3px 10px; border: none; border-radius: 999px; background: rgba(255, 255, 255, 0.18); color: #FFFFFF; cursor: pointer;
+  font-family: var(--font); font-size: 12px; font-weight: 600;
+}
+
+/* Champs d'une étape en modification : encadré attention et minuteur. */
+.champs-etape { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
+.champs-etape--carte { padding: 10px 0 4px; }
+.champ-attention { padding: 10px 12px 12px; border-radius: 14px; background: #FBEDE3; margin: 0; }
+.champ-attention label { display: flex; align-items: center; gap: 6px; color: #8A4A1F; }
+.champ-attention textarea { width: 100%; margin: 6px 0 0; box-sizing: border-box; background: #FFFFFF; }
+.champ-minuteur {
+  display: inline-flex; align-items: center; gap: 8px; align-self: flex-start;
+  font-size: 14px; font-weight: 600; color: var(--text-primary);
+}
+.champ-minuteur input {
+  width: 72px; padding: 8px 10px; border: 1px solid var(--champ-border); border-radius: 10px;
+  font-family: var(--font); font-size: 14px; color: var(--text-primary); background: var(--champ-bg);
+}
+
+/* « Tout décocher » sous le titre du protocole. */
+.protocole-meta-actions { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
+.protocole-decocher {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0; background: none; border: none; cursor: pointer;
+  font-family: var(--font); font-size: 13px; font-weight: 600; color: #5E4BB0;
 }

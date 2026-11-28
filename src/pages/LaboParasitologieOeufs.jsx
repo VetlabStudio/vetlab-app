@@ -26,7 +26,7 @@ const OEUFS = [
     nom: t('Ancylostoma caninum'),
     especes: t('Chien'),
     description: t('Œuf ovale à paroi mince et lisse, contenant 4–8 cellules à la ponte. Taille : 56–75 µm.'),
-    photo: null,
+    photo: '/parasites/ancylostoma-caninum.jpg'
   },
   {
     id: 5,

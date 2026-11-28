@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { ChampAttention, ChampMinuteur } from '../components/ChampsEtape'
+import { minuteurInitial } from '../lib/etapes'
 
 // Identifiant provisoire d'une étape pas encore enregistrée ; appelée seulement au clic.
 function idNouvelleEtape() {
@@ -59,7 +61,8 @@ export default function AdminLaboProtocoles() {
       .select('*')
       .eq('protocole_id', protocoleId)
       .order('ordre')
-    setEtapes(data || [])
+    // Le minuteur part de la durée écrite dans l'étape tant qu'il n'est pas réglé.
+    setEtapes((data || []).map(e => ({ ...e, minuteur: minuteurInitial(e) })))
   }
 
   function ouvrirFormulaire(proto = null) {
@@ -110,6 +113,9 @@ export default function AdminLaboProtocoles() {
             description: etape.description,
             titre_en: etape.titre_en?.trim() || null,
             description_en: etape.description_en?.trim() || null,
+            attention: etape.attention?.trim() || null,
+            attention_en: etape.attention_en?.trim() || null,
+            minuteur: etape.minuteur || 0,
             visible: true,
           })
         } else {
@@ -119,6 +125,9 @@ export default function AdminLaboProtocoles() {
             description: etape.description,
             titre_en: etape.titre_en?.trim() || null,
             description_en: etape.description_en?.trim() || null,
+            attention: etape.attention?.trim() || null,
+            attention_en: etape.attention_en?.trim() || null,
+            minuteur: etape.minuteur || 0,
             visible: etape.visible,
           }).eq('id', etape.id)
         }
@@ -292,6 +301,23 @@ export default function AdminLaboProtocoles() {
                 />
               </div>
 
+              <div className="champs-etape">
+                <ChampAttention
+                  valeur={etape.attention}
+                  onChange={v => setEtapes(prev => prev.map(et => et.id === etape.id ? { ...et, attention: v } : et))}
+                />
+                <ChampAttention
+                  etiquette="Encadré attention (anglais)"
+                  placeholder="Optional"
+                  valeur={etape.attention_en}
+                  onChange={v => setEtapes(prev => prev.map(et => et.id === etape.id ? { ...et, attention_en: v } : et))}
+                />
+                <ChampMinuteur
+                  valeur={etape.minuteur}
+                  onChange={n => setEtapes(prev => prev.map(et => et.id === etape.id ? { ...et, minuteur: n } : et))}
+                />
+              </div>
+
               <div className="labo-etape-edit-actions">
                 <label className="labo-etape-visible">
                   <input
@@ -312,6 +338,8 @@ export default function AdminLaboProtocoles() {
           id: idNouvelleEtape(),
           titre: `Étape ${prev.length + 1}`,
           description: '',
+          attention: '',
+          minuteur: 0,
           visible: true,
           ordre: prev.length,
         }])}>

@@ -5,6 +5,8 @@ import IconesEspeces from '../components/IconesEspeces'
 import MenuDeroulant from '../components/MenuDeroulant'
 import { useProfil } from '../context/ProfilContext'
 import BadgePro from '../components/BadgePro'
+import { t } from '../lib/i18n'
+import { ESPECES_CONFIG } from '../data/especes'
 
 export default function MesDrogues() {
   const navigate = useNavigate()
@@ -90,7 +92,7 @@ export default function MesDrogues() {
     return acc
   }, {})
 
-  if (loading) return <div className="admin-loading">Chargement...</div>
+  if (loading) return <div className="admin-loading">{t('Chargement...')}</div>
 
   return (
     <div className="drogues-page">
@@ -108,9 +110,9 @@ export default function MesDrogues() {
         }}>
           <BadgePro enLigne toujours />
           <div style={{ flex: 1 }}>
-            <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 2px 0' }}>Fonctionnalité Pro</p>
+            <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 2px 0' }}>{t('Fonctionnalité Pro')}</p>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
-              Le forfait Pro est requis pour mettre des médicaments en favoris.
+              {t('Le forfait Pro est requis pour mettre des médicaments en favoris.')}
             </p>
           </div>
           <button
@@ -121,7 +123,7 @@ export default function MesDrogues() {
               cursor: 'pointer', flexShrink: 0,
             }}
           >
-            S'abonner
+            {t('S\'abonner')}
           </button>
         </div>
       )}
@@ -129,9 +131,9 @@ export default function MesDrogues() {
       {favoris.length === 0 ? (
         <div className="mes-drogues-vide">
           <i className="ti ti-star" style={{ fontSize: 40, color: 'var(--text-hint)' }}></i>
-          <p>Aucun médicament en favori</p>
+          <p>{t('Aucun médicament en favori')}</p>
           <p className="mes-drogues-vide-hint">
-            Ajoutez des favoris en appuyant sur ★ dans les listes de médicaments.
+            {t('Ajoutez des favoris en appuyant sur ★ dans les listes de médicaments.')}
           </p>
         </div>
       ) : (
@@ -139,12 +141,12 @@ export default function MesDrogues() {
           {/* ─── FILTRE ESPÈCE ─────────────────── */}
           <div className="champ">
             <MenuDeroulant
-              etiquette="Filtrer par espèce"
+              etiquette={t('Filtrer par espèce')}
               valeur={especeFiltree}
               onChange={setEspeceFiltree}
               options={especesDisponibles.map(esp => ({
                 valeur: esp,
-                libelle: esp === 'tous' ? 'Toutes les espèces' : esp.charAt(0).toUpperCase() + esp.slice(1),
+                libelle: esp === 'tous' ? t('Toutes les espèces') : ESPECES_CONFIG[esp]?.label || esp,
               }))}
               icone={(
                 <div className="champ-icone-wrapper">
@@ -157,7 +159,7 @@ export default function MesDrogues() {
           {/* ─── LISTE ─────────────────────────── */}
           {Object.entries(parCategorie).map(([categorie, meds]) => (
             <div key={categorie} className="drogues-groupe">
-              <div className="drogues-sous-cat-titre">{categorie}</div>
+              <div className="drogues-sous-cat-titre">{t(categorie)}</div>
               <div className="drogues-liste">
                 {meds.map(m => (
                   <div
@@ -174,7 +176,7 @@ export default function MesDrogues() {
                     <div className="drogue-info">
                       <span className="drogue-nom">{m.nom}</span>
                       {m.sous_categories?.length > 0 && (
-                        <span className="drogue-sous-cat">{m.sous_categories.join(', ')}</span>
+                        <span className="drogue-sous-cat">{m.sous_categories.map(s => t(s)).join(', ')}</span>
                       )}
                     </div>
                     <IconesEspeces especes={m.especes} taille={36} />

@@ -141,6 +141,8 @@ function LayoutPrincipal({ children }) {
   const navType = useNavigationType()
   const estAccueil = location.pathname === '/accueil'
   const [titreCustom, setTitreCustom] = useState('')
+  // Ligne sous le titre (ex. « 5 procédures · 2 références »), posée par la page.
+  const [sousTitre, setSousTitre] = useState('')
   const [navGuardActif, setNavGuardActif] = useState(false)
   const [actionEnAttente, setActionEnAttente] = useState(null)
   const [navGuardMessage, setNavGuardMessage] = useState(t('Voulez-vous vraiment quitter ? Toutes les informations non enregistrées seront perdues.'))
@@ -172,7 +174,7 @@ function LayoutPrincipal({ children }) {
   }
 
   return (
-    <TitreContext.Provider value={{ titreCustom, setTitreCustom }}>
+    <TitreContext.Provider value={{ titreCustom, setTitreCustom, sousTitre, setSousTitre }}>
       <NavGuardContext.Provider value={{ navGuardActif, setNavGuardActif, navGuardMessage, setNavGuardMessage, demanderConfirmation }}>
         <NavDirectionContext.Provider value={{ skipNextRef }}>
         <div className={`app-layout ${estAccueil ? 'app-layout-accueil' : ''}`}>
@@ -242,8 +244,9 @@ function LayoutPrincipal({ children }) {
 
 function LayoutAdmin({ children }) {
   const [titreCustom, setTitreCustom] = useState('')
+  const [sousTitre, setSousTitre] = useState('')
   return (
-    <TitreContext.Provider value={{ titreCustom, setTitreCustom }}>
+    <TitreContext.Provider value={{ titreCustom, setTitreCustom, sousTitre, setSousTitre }}>
       <div className="app-layout">
         <Header />
         <main className="contenu-principal">

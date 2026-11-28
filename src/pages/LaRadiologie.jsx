@@ -1,19 +1,15 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import BadgePro from '../components/BadgePro'
 import { useProfil } from '../context/ProfilContext'
 import PopupPro from '../components/PopupPro'
 import { t, enLangue } from '../lib/i18n'
+import { PageGabarit, GroupeGabarit, ActionGabarit, LigneProcedure, LigneReference } from '../components/GabaritSection'
+import { SECTIONS_LABO } from '../data/sectionsLabo'
 
 const CATEGORIE_ID = 'af3ffd7b-ac2f-4e43-adf0-7108bf79099c'
 
-const REFERENCES = [
-  // Gratuite : c'est de la sécurité au travail, pas une fonction Pro.
-  { id: 'radioprotection', label: t('Radioprotection'), icone: 'ti-shield-check', route: '/labo/radiologie/radioprotection', pro: false },
-  { id: 'notions-base', label: t('Notions de base : mA, kVp et distance'), icone: 'ti-radioactive', route: '/labo/radiologie/notions-base', pro: true },
-  { id: 'charte', label: t('Charte radiographique personnalisée'), icone: 'ti-notebook', route: '/labo/radiologie/charte', pro: true },
-]
+const { references: REFERENCES, domaine: DOMAINE } = SECTIONS_LABO[CATEGORIE_ID]
 
 export default function LaRadiologie() {
   const navigate = useNavigate()
@@ -41,44 +37,49 @@ export default function LaRadiologie() {
   }, [])
 
   return (
-    <div className="drogues-page">
+    <PageGabarit>
 
-      <div className="labo-section-titre">{t('Protocoles')}</div>
-      <div className="labo-protocoles-grid">
-        {loading ? <div className="admin-loading">{t('Chargement...')}</div>
-          : protocoles.length === 0 ? <p className="admin-vide">{t('Aucun protocole dans cette catégorie.')}</p>
-          : protocoles.map(p => (
-            <button key={p.id} className="labo-protocole-btn" onClick={() => navigate(`/labo/protocole/${p.id}?type=${p.type}`)}>
-              <span style={{ flex: 1 }}>{p.titre}</span>
-              <i className="ti ti-chevron-right" style={{ fontSize: 14, color: 'var(--text-hint)', flexShrink: 0 }}></i>
-            </button>
-          ))}
-      </div>
+      <GroupeGabarit
+        titre={t('Protocoles')}
+        action={!lectureSeule && (
+          // Un membre de la clinique consulte les protocoles sans en ajouter.
+          <ActionGabarit
+            texte={t('Ajouter un protocole')}
+            pro
+            onClick={() => estPro ? navigate(`/labo/nouveau?categorie=${CATEGORIE_ID}`) : setShowProMsg(true)}
+          />
+        )}
+      >
+        {loading ? (
+          <div className="admin-loading">{t('Chargement...')}</div>
+        ) : protocoles.length === 0 ? (
+          <p className="admin-vide">{t('Aucun protocole dans cette catégorie.')}</p>
+        ) : (
+          protocoles.map(p => (
+            <LigneProcedure
+              key={p.id}
+              titre={p.titre}
+              domaine={DOMAINE}
+              onClick={() => navigate(`/labo/protocole/${p.id}?type=${p.type}`)}
+            />
+          ))
+        )}
+      </GroupeGabarit>
 
-      {/* Un membre de la clinique consulte les protocoles sans en ajouter. */}
-      {!lectureSeule && (
-        <button className="labo-btn-ajouter" onClick={() => estPro ? navigate(`/labo/nouveau?categorie=${CATEGORIE_ID}`) : setShowProMsg(true)}>
-          <i className="ti ti-plus"></i> {t('Ajouter un protocole')} <BadgePro enLigne />
-        </button>
-      )}
-
-      <div className="labo-section-titre" style={{ marginTop: 8 }}>{t('Références & Interprétation')}</div>
-      <div className="labo-protocoles-grid">
+      <GroupeGabarit titre={t('Références')}>
         {REFERENCES.map(r => (
-          <button
+          <LigneReference
             key={r.id}
-            className="labo-protocole-btn"
+            titre={r.label}
+            icone={r.icone}
+            svg={r.svg}
+            pro={r.pro}
             onClick={() => navigate(r.route)}
-            style={{ position: 'relative' }}
-          >
-            <i className={`ti ${r.icone}`} style={{ fontSize: 20, color: 'var(--primary)', flexShrink: 0 }}></i>
-            <span style={{ flex: 1 }}>{r.label}</span>
-            {r.pro && <BadgePro enLigne />}
-          </button>
+          />
         ))}
-      </div>
+      </GroupeGabarit>
 
       {showProMsg && <PopupPro onClose={() => setShowProMsg(false)} />}
-    </div>
+    </PageGabarit>
   )
 }

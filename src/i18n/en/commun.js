@@ -59,4 +59,8 @@ export default {
   'Quitter': 'Leave',
   'Première confirmation reçue': 'First Confirmation Received',
   "Pour terminer le changement d'adresse, ouvrez aussi le lien envoyé à votre autre adresse courriel. L'adresse changera après ce deuxième lien.": 'To complete the address change, also open the link sent to your other email address. The address will change after this second link.',
+  "{n} procédure": "{n} procedure",
+  "{n} procédures": "{n} procedures",
+  "{n} référence": "{n} reference",
+  "{n} références": "{n} references",
 }

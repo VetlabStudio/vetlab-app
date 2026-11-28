@@ -1,6 +1,7 @@
 import Stripe from 'npm:stripe@14'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { courrielsActifs, echapper, envoyerCourriel, gabaritCourriel } from '../_shared/courriel.ts'
+import { type Langue, formaterDateLangue, langueDe, salutationDe } from '../_shared/langue.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, { apiVersion: '2023-10-16' })
 const WEBHOOK_SECRET = Deno.env.get('STRIPE_WEBHOOK_SECRET')!
@@ -92,7 +93,7 @@ async function mettreAJourEquipe(userId: string, maxMembres: number) {
   } else {
     const nouvelleEquipe = verifier(
       await supabase.from('equipes')
-        .insert({ nom: 'Ma clinique', proprietaire_id: userId, max_membres: maxMembres })
+        .insert({ nom: (await langueDe(supabase, userId)) === 'en' ? 'My clinic' : 'Ma clinique', proprietaire_id: userId, max_membres: maxMembres })
         .select('id')
         .single(),
       "création de l'équipe",
@@ -151,7 +152,7 @@ async function adresseDuCompte(userId: string, emailProfil: string | null | unde
   return data?.user?.email || null
 }
 
-async function lireDestinataire(customerId: string): Promise<{ email: string; salutation: string } | null> {
+async function lireDestinataire(customerId: string): Promise<{ email: string; salutation: string; langue: Langue } | null> {
   const { data: profil } = await supabase
     .from('profiles')
     .select('id, email, nom')
@@ -162,8 +163,8 @@ async function lireDestinataire(customerId: string): Promise<{ email: string; sa
     console.warn(`Courriel non envoyé : aucune adresse pour le client Stripe ${customerId}`)
     return null
   }
-  const prenom = profil.nom ? echapper(profil.nom.split(' ')[0]) : ''
-  return { email, salutation: prenom ? `Bonjour ${prenom},` : 'Bonjour,' }
+  const langue = await langueDe(supabase, profil.id)
+  return { email, salutation: salutationDe(profil.nom, langue), langue }
 }
 
 async function envoyerConfirmationAbonnement(customerId: string, plan: string, quantity: number, finEssai: number | null) {
@@ -171,32 +172,44 @@ async function envoyerConfirmationAbonnement(customerId: string, plan: string, q
   const dest = await lireDestinataire(customerId)
   if (!dest) return
 
-  const nomPlan = plan === 'equipe' ? `Équipe (${quantity} sièges)` : 'Pro'
+  const en = dest.langue === 'en'
+  const nomPlan = plan === 'equipe' ? (en ? `Team (${quantity} seats)` : `Équipe (${quantity} sièges)`) : 'Pro'
   // Essai gratuit : la date du premier paiement est annoncée clairement.
-  const essai = finEssai
-    ? `<br /><br />Votre essai gratuit se termine le <strong>${formaterDate(finEssai)}</strong>. Le premier paiement sera pr&eacute;lev&eacute; &agrave; cette date, sauf si vous annulez avant depuis la page Abonnement de l&rsquo;application.`
-    : ''
-  const html = gabaritCourriel({
-    titre: `Bienvenue sur Adjuvet ${nomPlan}`,
-    apercu: `Votre abonnement Adjuvet ${nomPlan} est maintenant actif.`,
-    titreHtml: `Bienvenue sur Adjuvet ${nomPlan}&nbsp;!`,
-    corpsHtml: `${dest.salutation}<br /><br />Votre abonnement <strong>Adjuvet ${nomPlan}</strong> est maintenant actif. Vous avez acc&egrave;s &agrave; toutes les fonctionnalit&eacute;s incluses dans votre forfait.${essai}`,
-    boutonTexte: 'Ouvrir Adjuvet',
-    boutonUrl: 'https://adjuvet.app',
-    noteHtml: "Vous pouvez g&eacute;rer votre abonnement depuis votre profil dans l'application.",
-  })
-  await envoyerCourriel(dest.email, `Bienvenue sur Adjuvet ${nomPlan} !`, html)
+  const essai = !finEssai
+    ? ''
+    : en
+      ? `<br /><br />Your free trial ends on <strong>${formaterDate(finEssai, 'en')}</strong>. The first payment will be charged on that date unless you cancel before then from the Subscription page in the app.`
+      : `<br /><br />Votre essai gratuit se termine le <strong>${formaterDate(finEssai)}</strong>. Le premier paiement sera pr&eacute;lev&eacute; &agrave; cette date, sauf si vous annulez avant depuis la page Abonnement de l&rsquo;application.`
+  const html = en
+    ? gabaritCourriel({
+      langue: 'en',
+      titre: `Welcome to Adjuvet ${nomPlan}`,
+      apercu: `Your Adjuvet ${nomPlan} subscription is now active.`,
+      titreHtml: `Welcome to Adjuvet ${nomPlan}!`,
+      corpsHtml: `${dest.salutation}<br /><br />Your <strong>Adjuvet ${nomPlan}</strong> subscription is now active. You have access to all the features included in your plan.${essai}`,
+      boutonTexte: 'Open Adjuvet',
+      boutonUrl: 'https://adjuvet.app',
+      noteHtml: 'You can manage your subscription from your profile in the app.',
+    })
+    : gabaritCourriel({
+      titre: `Bienvenue sur Adjuvet ${nomPlan}`,
+      apercu: `Votre abonnement Adjuvet ${nomPlan} est maintenant actif.`,
+      titreHtml: `Bienvenue sur Adjuvet ${nomPlan}&nbsp;!`,
+      corpsHtml: `${dest.salutation}<br /><br />Votre abonnement <strong>Adjuvet ${nomPlan}</strong> est maintenant actif. Vous avez acc&egrave;s &agrave; toutes les fonctionnalit&eacute;s incluses dans votre forfait.${essai}`,
+      boutonTexte: 'Ouvrir Adjuvet',
+      boutonUrl: 'https://adjuvet.app',
+      noteHtml: "Vous pouvez g&eacute;rer votre abonnement depuis votre profil dans l'application.",
+    })
+  await envoyerCourriel(dest.email, en ? `Welcome to Adjuvet ${nomPlan}!` : `Bienvenue sur Adjuvet ${nomPlan} !`, html)
 }
 
-function decrirePlan(sub: Stripe.Subscription): { nom: string; equipe: boolean } {
+function decrirePlan(sub: Stripe.Subscription, langue: Langue = 'fr'): { nom: string; equipe: boolean } {
   const equipe = sub.items.data.some(i => Boolean(PRICE_EQUIPE) && i.price?.id === PRICE_EQUIPE)
-  return { nom: equipe ? 'Équipe' : 'Pro', equipe }
+  return { nom: equipe ? (langue === 'en' ? 'Team' : 'Équipe') : 'Pro', equipe }
 }
 
-function formaterDate(secondes: number): string {
-  return new Date(secondes * 1000).toLocaleDateString('fr-CA', {
-    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Toronto',
-  })
+function formaterDate(secondes: number, langue: Langue = 'fr'): string {
+  return formaterDateLangue(new Date(secondes * 1000), langue)
 }
 
 async function envoyerAnnulationProgrammee(sub: Stripe.Subscription) {
@@ -204,13 +217,25 @@ async function envoyerAnnulationProgrammee(sub: Stripe.Subscription) {
   const dest = await lireDestinataire(sub.customer as string)
   if (!dest) return
 
-  const { nom, equipe } = decrirePlan(sub)
-  const fin = formaterDate(sub.cancel_at || sub.current_period_end)
-  const membres = equipe
-    ? '<br /><br />Les membres de votre clinique gardent aussi l&rsquo;acc&egrave;s jusqu&rsquo;&agrave; cette date, puis le perdront.'
-    : ''
+  const en = dest.langue === 'en'
+  const { nom, equipe } = decrirePlan(sub, dest.langue)
+  const fin = formaterDate(sub.cancel_at || sub.current_period_end, dest.langue)
+  const membres = !equipe
+    ? ''
+    : en
+      ? '<br /><br />Your clinic members also keep access until that date, and will lose it afterwards.'
+      : '<br /><br />Les membres de votre clinique gardent aussi l&rsquo;acc&egrave;s jusqu&rsquo;&agrave; cette date, puis le perdront.'
 
-  const html = gabaritCourriel({
+  const html = en ? gabaritCourriel({
+    langue: 'en',
+    titre: `Your Adjuvet ${nom} subscription will end on ${fin}`,
+    apercu: `You keep access until ${fin}.`,
+    titreHtml: 'Cancellation confirmed',
+    corpsHtml: `${dest.salutation}<br /><br />We confirm the cancellation of your <strong>Adjuvet ${nom}</strong> subscription. You keep access to all your features until <strong>${fin}</strong>, and no further payments will be charged.${membres}`,
+    boutonTexte: 'Manage my subscription',
+    boutonUrl: 'https://adjuvet.app/abonnement',
+    noteHtml: 'Changed your mind? You can reactivate your subscription from the Subscription page in the app before that date.',
+  }) : gabaritCourriel({
     titre: `Votre abonnement Adjuvet ${nom} prendra fin le ${fin}`,
     apercu: `Vous gardez l'accès jusqu'au ${fin}.`,
     titreHtml: 'Annulation confirm&eacute;e',
@@ -219,7 +244,7 @@ async function envoyerAnnulationProgrammee(sub: Stripe.Subscription) {
     boutonUrl: 'https://adjuvet.app/abonnement',
     noteHtml: 'Vous avez chang&eacute; d&rsquo;avis&nbsp;? Vous pouvez r&eacute;activer votre abonnement depuis la page Abonnement de l&rsquo;application, avant cette date.',
   })
-  await envoyerCourriel(dest.email, `Votre abonnement Adjuvet ${nom} prendra fin le ${fin}`, html)
+  await envoyerCourriel(dest.email, en ? `Your Adjuvet ${nom} subscription will end on ${fin}` : `Votre abonnement Adjuvet ${nom} prendra fin le ${fin}`, html)
 }
 
 async function envoyerReactivation(sub: Stripe.Subscription) {
@@ -227,13 +252,25 @@ async function envoyerReactivation(sub: Stripe.Subscription) {
   const dest = await lireDestinataire(sub.customer as string)
   if (!dest) return
 
-  const { nom, equipe } = decrirePlan(sub)
-  const renouvellement = formaterDate(sub.current_period_end)
-  const membres = equipe
-    ? '<br /><br />Les membres de votre clinique gardent leur acc&egrave;s.'
-    : ''
+  const en = dest.langue === 'en'
+  const { nom, equipe } = decrirePlan(sub, dest.langue)
+  const renouvellement = formaterDate(sub.current_period_end, dest.langue)
+  const membres = !equipe
+    ? ''
+    : en
+      ? '<br /><br />Your clinic members keep their access.'
+      : '<br /><br />Les membres de votre clinique gardent leur acc&egrave;s.'
 
-  const html = gabaritCourriel({
+  const html = en ? gabaritCourriel({
+    langue: 'en',
+    titre: `Your Adjuvet ${nom} subscription is reactivated`,
+    apercu: `Your subscription continues: next renewal on ${renouvellement}.`,
+    titreHtml: 'Subscription reactivated',
+    corpsHtml: `${dest.salutation}<br /><br />Your <strong>Adjuvet ${nom}</strong> subscription is reactivated: it will not end. It will renew as usual on <strong>${renouvellement}</strong>.${membres}`,
+    boutonTexte: 'Manage my subscription',
+    boutonUrl: 'https://adjuvet.app/abonnement',
+    noteHtml: 'You can manage or cancel your subscription at any time from the Subscription page in the app.',
+  }) : gabaritCourriel({
     titre: `Votre abonnement Adjuvet ${nom} est réactivé`,
     apercu: `Votre abonnement continue : prochain renouvellement le ${renouvellement}.`,
     titreHtml: 'Abonnement r&eacute;activ&eacute;',
@@ -242,7 +279,7 @@ async function envoyerReactivation(sub: Stripe.Subscription) {
     boutonUrl: 'https://adjuvet.app/abonnement',
     noteHtml: 'Vous pouvez g&eacute;rer ou annuler votre abonnement en tout temps depuis la page Abonnement de l&rsquo;application.',
   })
-  await envoyerCourriel(dest.email, `Votre abonnement Adjuvet ${nom} est réactivé`, html)
+  await envoyerCourriel(dest.email, en ? `Your Adjuvet ${nom} subscription is reactivated` : `Votre abonnement Adjuvet ${nom} est réactivé`, html)
 }
 
 async function envoyerPaiementRefuse(sub: Stripe.Subscription, accesMaintenu: boolean) {
@@ -250,7 +287,30 @@ async function envoyerPaiementRefuse(sub: Stripe.Subscription, accesMaintenu: bo
   const dest = await lireDestinataire(sub.customer as string)
   if (!dest) return
 
-  const { nom, equipe } = decrirePlan(sub)
+  const en = dest.langue === 'en'
+  const { nom, equipe } = decrirePlan(sub, dest.langue)
+  if (en) {
+    const membresEn = !equipe
+      ? ''
+      : accesMaintenu
+        ? '<br /><br />If the payment does not go through, your clinic members will also lose access.'
+        : '<br /><br />Your clinic members no longer have access either until the payment goes through.'
+    const situationEn = accesMaintenu
+      ? 'You keep access for now: another attempt will be made automatically over the next few days.<br /><br />If the payment does not go through, your subscription will be canceled and your account will move to the free plan.'
+      : `Your ${nom} access is suspended until the payment goes through. Another attempt will be made automatically over the next few days, and your access will return as soon as the payment succeeds.`
+    const htmlEn = gabaritCourriel({
+      langue: 'en',
+      titre: `Payment declined for your Adjuvet ${nom} subscription`,
+      apercu: accesMaintenu ? 'Update your card to keep your access.' : 'Update your card to restore your access.',
+      titreHtml: 'Payment declined',
+      corpsHtml: `${dest.salutation}<br /><br />The payment for your <strong>Adjuvet ${nom}</strong> subscription could not be processed. ${situationEn}${membresEn}`,
+      boutonTexte: 'Update my card',
+      boutonUrl: 'https://adjuvet.app/abonnement',
+      noteHtml: 'Your card may have expired or been declined by your bank.',
+    })
+    await envoyerCourriel(dest.email, `Payment declined for your Adjuvet ${nom} subscription`, htmlEn)
+    return
+  }
   const membres = !equipe
     ? ''
     : accesMaintenu
@@ -277,7 +337,25 @@ async function envoyerFinAbonnement(sub: Stripe.Subscription) {
   const dest = await lireDestinataire(sub.customer as string)
   if (!dest) return
 
-  const { nom, equipe } = decrirePlan(sub)
+  const { nom, equipe } = decrirePlan(sub, dest.langue)
+  if (dest.langue === 'en') {
+    const raisonEn = sub.cancellation_details?.reason === 'payment_failed'
+      ? 'ended because the payment could not be processed'
+      : 'has now ended'
+    const membresEn = equipe ? '<br /><br />Your clinic members have also lost access to the Team plan.' : ''
+    const htmlEn = gabaritCourriel({
+      langue: 'en',
+      titre: `Your Adjuvet ${nom} subscription has ended`,
+      apercu: 'Your account has moved to the free plan.',
+      titreHtml: 'Subscription ended',
+      corpsHtml: `${dest.salutation}<br /><br />Your <strong>Adjuvet ${nom}</strong> subscription ${raisonEn}. Your account has moved to the free plan.${membresEn}<br /><br />Your data is kept: you will find it again if you resubscribe.`,
+      boutonTexte: 'Resubscribe',
+      boutonUrl: 'https://adjuvet.app/abonnement',
+      noteHtml: 'Thank you for using Adjuvet.',
+    })
+    await envoyerCourriel(dest.email, `Your Adjuvet ${nom} subscription has ended`, htmlEn)
+    return
+  }
   const raison = sub.cancellation_details?.reason === 'payment_failed'
     ? 'a pris fin parce que le paiement n&rsquo;a pas pu &ecirc;tre effectu&eacute;'
     : 'est maintenant termin&eacute;'
@@ -405,7 +483,7 @@ async function synchroniserClient(customerId: string): Promise<{ plan: string; q
 
 const ERREURS_TRANSFERT_INVALIDE = /transfert_|ancien_proprietaire_invalide|cible_pas_membre/
 
-async function destinataireParId(userId: string): Promise<{ email: string; salutation: string; nom: string } | null> {
+async function destinataireParId(userId: string): Promise<{ email: string; salutation: string; nom: string; langue: Langue } | null> {
   const profil = verifier(
     await supabase.from('profiles').select('email, nom').eq('id', userId).maybeSingle(),
     'lecture du profil',
@@ -415,8 +493,8 @@ async function destinataireParId(userId: string): Promise<{ email: string; salut
     console.warn(`Courriel non envoyé : aucune adresse pour le compte ${userId}`)
     return null
   }
-  const prenom = profil?.nom ? echapper(profil.nom.split(' ')[0]) : ''
-  return { email, salutation: prenom ? `Bonjour ${prenom},` : 'Bonjour,', nom: profil?.nom || email }
+  const langue = await langueDe(supabase, userId)
+  return { email, salutation: salutationDe(profil?.nom, langue), nom: profil?.nom || email, langue }
 }
 
 async function annulerAbonnementInvalide(subId: string) {
@@ -472,11 +550,28 @@ async function envoyerCourrielsTransfert(
     await supabase.from('equipes').select('nom').eq('id', t.equipe_id).maybeSingle(),
     "lecture de l'équipe",
   )
-  const nomEquipe = echapper(equipe?.nom || 'votre clinique')
+  const nomEquipeFr = echapper(equipe?.nom || 'votre clinique')
+  const nomEquipeEn = echapper(equipe?.nom || 'your clinic')
   const ancien = await destinataireParId(t.demandeur_id)
   const nouveau = await destinataireParId(t.cible_id)
 
-  if (ancien) {
+  if (ancien && ancien.langue === 'en') {
+    const arret = finAncien
+      ? `Your Team subscription will stop on <strong>${formaterDate(finAncien, 'en')}</strong>, at the end of the period already paid, and will no longer be charged.`
+      : 'Your Team subscription has been stopped and will no longer be charged.'
+    const html = gabaritCourriel({
+      langue: 'en',
+      titre: 'Ownership transfer completed',
+      apercu: `${nouveau?.nom || 'The new owner'} is now the owner of the clinic.`,
+      titreHtml: 'Transfer completed',
+      corpsHtml: `${ancien.salutation}<br /><br /><strong>${echapper(nouveau?.nom || 'The new owner')}</strong> is now the owner of <strong>${nomEquipeEn}</strong>. ${arret}<br /><br />You remain on the team as an admin.`,
+      boutonTexte: 'Open Adjuvet',
+      boutonUrl: 'https://adjuvet.app/equipe',
+      noteHtml: "The clinic's billing is now in the new owner's name.",
+    })
+    await envoyerCourriel(ancien.email, 'Ownership transfer completed', html)
+  } else if (ancien) {
+    const nomEquipe = nomEquipeFr
     const arret = finAncien
       ? `Votre abonnement &Eacute;quipe s&rsquo;arr&ecirc;tera le <strong>${formaterDate(finAncien)}</strong>, &agrave; la fin de la p&eacute;riode d&eacute;j&agrave; pay&eacute;e, et ne sera plus pr&eacute;lev&eacute;.`
       : 'Votre abonnement &Eacute;quipe a &eacute;t&eacute; arr&ecirc;t&eacute; et ne sera plus pr&eacute;lev&eacute;.'
@@ -497,6 +592,24 @@ async function envoyerCourrielsTransfert(
     const sieges = sub.items.data[0]?.quantity || 1
     const factures = await stripe.invoices.list({ subscription: sub.id, status: 'paid', limit: 1 })
     const dejaPaye = factures.data.some(f => f.amount_paid > 0)
+    if (nouveau.langue === 'en') {
+      const facturationEn = dejaPaye
+        ? 'Your first payment has been processed.'
+        : `Your first charge will be on <strong>${formaterDate(sub.current_period_end, 'en')}</strong>, at the end of the period already paid.`
+      const htmlEn = gabaritCourriel({
+        langue: 'en',
+        titre: `You are now the owner of ${equipe?.nom || 'the clinic'}`,
+        apercu: 'The Team subscription is now in your name.',
+        titreHtml: 'Welcome, owner!',
+        corpsHtml: `${nouveau.salutation}<br /><br />The transfer is complete: you are now the owner of <strong>${nomEquipeEn}</strong>, and the Team subscription (${sieges} seats) is in your name. ${facturationEn}`,
+        boutonTexte: 'Manage the clinic',
+        boutonUrl: 'https://adjuvet.app/equipe/gestion',
+        noteHtml: 'You can manage members and billing from team management.',
+      })
+      await envoyerCourriel(nouveau.email, `You are now the owner of ${equipe?.nom || 'the clinic'}`, htmlEn)
+      return
+    }
+    const nomEquipe = nomEquipeFr
     const facturation = dejaPaye
       ? 'Votre premier paiement a &eacute;t&eacute; effectu&eacute;.'
       : `Votre premier pr&eacute;l&egrave;vement aura lieu le <strong>${formaterDate(sub.current_period_end)}</strong>, &agrave; la fin de la p&eacute;riode d&eacute;j&agrave; pay&eacute;e.`
@@ -548,6 +661,7 @@ async function finaliserTransfert(session: Stripe.Checkout.Session, transfertId:
       user_id: t.demandeur_id,
       type: 'transfert',
       message: 'Le transfert de propriété est terminé. Vous êtes maintenant admin de la clinique.',
+      donnees: { modele: 'Le transfert de propriété est terminé. Vous êtes maintenant admin de la clinique.' },
       reference_type: null,
       reference_id: null,
       lu: false,

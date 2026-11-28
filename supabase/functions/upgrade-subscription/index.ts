@@ -1,5 +1,6 @@
 import Stripe from 'npm:stripe@14'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { langueDe, salutationDe } from '../_shared/langue.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, { apiVersion: '2023-10-16' })
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || ''
@@ -138,16 +139,18 @@ Deno.serve(async (req) => {
   }
 
   if (RESEND_API_KEY && profil.email) {
-    const prenom = profil.nom ? profil.nom.split(' ')[0] : ''
-    const salutation = prenom ? `Bonjour ${prenom},` : 'Bonjour,'
+    const langue = await langueDe(supabase, user.id)
+    const en = langue === 'en'
+    const salutation = salutationDe(profil.nom, langue)
+    const nomPlanCourriel = en ? `Team (${quantity} seats)` : nomPlan
     const html = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" lang="fr">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="${langue}">
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light" />
 <meta name="supported-color-schemes" content="light" />
-<title>Forfait Adjuvet ${nomPlan}</title>
+<title>${en ? `Adjuvet ${nomPlanCourriel} plan` : `Forfait Adjuvet ${nomPlanCourriel}`}</title>
 <!--[if mso]><style type="text/css">body,table,td,a{font-family:Arial,Helvetica,sans-serif!important;}</style><![endif]-->
 <style type="text/css">
 body{margin:0;padding:0;width:100%!important;background-color:#EDECE9;}
@@ -156,7 +159,7 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;}
 </style>
 </head>
 <body style="margin:0;padding:0;background-color:#EDECE9;">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#EDECE9;">Votre forfait Adjuvet ${nomPlan} est maintenant actif.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#EDECE9;">${en ? `Your Adjuvet ${nomPlanCourriel} plan is now active.` : `Votre forfait Adjuvet ${nomPlanCourriel} est maintenant actif.`}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#EDECE9;">
   <tr><td align="center" style="padding:32px 16px;">
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="conteneur" style="width:600px;max-width:600px;">
@@ -165,26 +168,26 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;}
           <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
             <tr><td class="bloc" align="center" style="padding:32px;">
               <img src="https://adjuvet.app/logo-adjuvet.png" width="132" alt="Adjuvet" style="display:block;width:132px;max-width:132px;height:auto;margin:0 auto 26px;" />
-              <h1 class="titre" style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:25px;line-height:1.25;font-weight:bold;color:#FFFFFF;text-align:center;">Forfait ${nomPlan} activ&eacute;</h1>
-              <p style="margin:0 0 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#2E3A5C;text-align:center;">${salutation}<br /><br />Votre forfait a &eacute;t&eacute; mis &agrave; jour vers <strong>Adjuvet ${nomPlan}</strong>. Le changement est effectif imm&eacute;diatement.</p>
+              <h1 class="titre" style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:25px;line-height:1.25;font-weight:bold;color:#FFFFFF;text-align:center;">${en ? `${nomPlanCourriel} plan activated` : `Forfait ${nomPlanCourriel} activ&eacute;`}</h1>
+              <p style="margin:0 0 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#2E3A5C;text-align:center;">${salutation}<br /><br />${en ? `Your plan has been updated to <strong>Adjuvet ${nomPlanCourriel}</strong>. The change takes effect immediately.` : `Votre forfait a &eacute;t&eacute; mis &agrave; jour vers <strong>Adjuvet ${nomPlanCourriel}</strong>. Le changement est effectif imm&eacute;diatement.`}</p>
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
                 <tr>
                   <td align="center" style="border-radius:999px;background-color:#213058;">
-                    <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="https://adjuvet.app" style="height:48px;v-text-anchor:middle;width:220px;" arcsize="50%" stroke="f" fillcolor="#213058"><w:anchorlock/><center style="color:#FFFFFF;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">Ouvrir Adjuvet</center></v:roundrect><![endif]-->
+                    <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="https://adjuvet.app" style="height:48px;v-text-anchor:middle;width:220px;" arcsize="50%" stroke="f" fillcolor="#213058"><w:anchorlock/><center style="color:#FFFFFF;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">${en ? `Open Adjuvet` : `Ouvrir Adjuvet`}</center></v:roundrect><![endif]-->
                     <!--[if !mso]><!-->
-                    <a href="https://adjuvet.app" style="display:inline-block;padding:15px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:999px;background-color:#213058;">Ouvrir Adjuvet</a>
+                    <a href="https://adjuvet.app" style="display:inline-block;padding:15px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:999px;background-color:#213058;">${en ? `Open Adjuvet` : `Ouvrir Adjuvet`}</a>
                     <!--<![endif]-->
                   </td>
                 </tr>
               </table>
-              <p style="margin:24px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#3D4666;text-align:center;">Vous pouvez g&eacute;rer votre abonnement depuis votre profil dans l'application.</p>
+              <p style="margin:24px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#3D4666;text-align:center;">${en ? `You can manage your subscription from your profile in the app.` : `Vous pouvez g&eacute;rer votre abonnement depuis votre profil dans l'application.`}</p>
             </td></tr>
           </table>
         </td>
       </tr>
       <tr>
         <td align="center" style="padding:20px 16px 0;">
-          <p style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#8A90A0;">Adjuvet, par Vetlab Studio</p>
+          <p style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#8A90A0;">${en ? `Adjuvet, by Vetlab Studio` : `Adjuvet, par Vetlab Studio`}</p>
           <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#8A90A0;"><a href="https://adjuvet.app" style="color:#8A90A0;text-decoration:underline;">adjuvet.app</a></p>
         </td>
       </tr>
@@ -198,7 +201,7 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;}
       body: JSON.stringify({
         from: FROM,
         to: [profil.email],
-        subject: `Votre forfait Adjuvet ${nomPlan} est activé`,
+        subject: en ? `Your Adjuvet ${nomPlanCourriel} plan is activated` : `Votre forfait Adjuvet ${nomPlan} est activé`,
         html,
       }),
     }).catch(e => console.error('Resend upgrade error:', e))

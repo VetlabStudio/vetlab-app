@@ -7,20 +7,22 @@ import PopupPro from '../components/PopupPro'
 import LienFavoris from '../components/LienFavoris'
 import { correspond } from '../lib/recherche'
 import { estExotiqueSeulement } from '../lib/especesExotiques'
+import { t } from '../lib/i18n'
+import { ESPECES_CONFIG } from '../data/especes'
 
 const DROGUES = [
-  { id: 'anesthesiques',     label: 'Anesthésiques /\nAnalgésiques', route: '/drogues/anesthesiques', accent: false },
-  { id: 'antagonistes',      label: 'Antagonistes',                   route: '/drogues/antagonistes',   accent: false },
-  { id: 'antibiotiques',     label: 'Antibiotiques',                  route: '/drogues/antibiotiques',  accent: false },
-  { id: 'antidiarrheiques',  label: 'Antidiarrhéiques',               route: '/drogues/antidiarrheiques', accent: false },
-  { id: 'antiemetiques',     label: 'Antiémétiques',                  route: '/drogues/antiemetiques',  accent: false },
-  { id: 'antihistaminiques', label: 'Antihistaminiques',              route: '/drogues/antihistaminiques', accent: false },
-  { id: 'anti-inflammatoires', label: 'Anti-inflammatoires',          route: '/drogues/anti-inflammatoires', accent: false },
-  { id: 'cardiovasculaires', label: 'Cardiovasculaires',              route: '/drogues/cardiovasculaires', accent: false },
-  { id: 'gastroprotecteurs', label: 'Gastroprotecteurs',              route: '/drogues/gastroprotecteurs', accent: false },
-  { id: 'neurologiques',     label: 'Neurologiques',                  route: '/drogues/neurologiques',  accent: false },
-  { id: 'respiratoires',     label: 'Respiratoires',                  route: '/drogues/respiratoires',  accent: false },
-  { id: 'urgence',           label: 'Urgence',                        route: '/drogues/urgence',        accent: true },
+  { id: 'anesthesiques',     label: t('Anesthésiques /\nAnalgésiques'), route: '/drogues/anesthesiques', accent: false },
+  { id: 'antagonistes',      label: t('Antagonistes'),                   route: '/drogues/antagonistes',   accent: false },
+  { id: 'antibiotiques',     label: t('Antibiotiques'),                  route: '/drogues/antibiotiques',  accent: false },
+  { id: 'antidiarrheiques',  label: t('Antidiarrhéiques'),               route: '/drogues/antidiarrheiques', accent: false },
+  { id: 'antiemetiques',     label: t('Antiémétiques'),                  route: '/drogues/antiemetiques',  accent: false },
+  { id: 'antihistaminiques', label: t('Antihistaminiques'),              route: '/drogues/antihistaminiques', accent: false },
+  { id: 'anti-inflammatoires', label: t('Anti-inflammatoires'),          route: '/drogues/anti-inflammatoires', accent: false },
+  { id: 'cardiovasculaires', label: t('Cardiovasculaires'),              route: '/drogues/cardiovasculaires', accent: false },
+  { id: 'gastroprotecteurs', label: t('Gastroprotecteurs'),              route: '/drogues/gastroprotecteurs', accent: false },
+  { id: 'neurologiques',     label: t('Neurologiques'),                  route: '/drogues/neurologiques',  accent: false },
+  { id: 'respiratoires',     label: t('Respiratoires'),                  route: '/drogues/respiratoires',  accent: false },
+  { id: 'urgence',           label: t('Urgence'),                        route: '/drogues/urgence',        accent: true },
 ]
 
 /* Supabase renvoie au plus 1 000 lignes par requête : on lit par
@@ -84,7 +86,7 @@ export default function Pharmacologie() {
           <input
             type="text"
             className="recherche-input"
-            placeholder="Rechercher un médicament..."
+            placeholder={t('Rechercher un médicament...')}
             value={recherche}
             onChange={e => { setRecherche(e.target.value); setDropdownOuvert(true) }}
             onFocus={() => setDropdownOuvert(true)}
@@ -107,11 +109,11 @@ export default function Pharmacologie() {
               >
                 <span className="recherche-item-nom">{m.nom}</span>
                 <span className="recherche-cat">
-                  {m.especes?.join(' / ')}{m.sous_categories?.length > 0 ? ` — ${m.sous_categories.join(', ')}` : ''}
+                  {[m.especes?.map(e => ESPECES_CONFIG[e]?.label || e).join(' / '), m.sous_categories?.map(s => t(s)).join(', ')].filter(Boolean).join(' · ')}
                 </span>
               </div>
             )) : (
-              <div className="recherche-item recherche-vide">Aucun résultat</div>
+              <div className="recherche-item recherche-vide">{t('Aucun résultat')}</div>
             )}
           </div>
         )}
@@ -139,7 +141,7 @@ export default function Pharmacologie() {
       {!lectureSeule && (
         <button
           className="btn-fab"
-          aria-label={estPro ? 'Ajouter un médicament' : 'Ajouter un médicament (fonctionnalité Pro)'}
+          aria-label={estPro ? t('Ajouter un médicament') : t('Ajouter un médicament (fonctionnalité Pro)')}
           onClick={() => estPro ? navigate('/drogues/ajouter') : setShowProMsg(true)}
         >
           +

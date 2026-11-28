@@ -7,6 +7,8 @@ import PopupPro from '../components/PopupPro'
 import { correspond } from '../lib/recherche'
 import { estExotiqueSeulement, NOMS_EXOTIQUES } from '../lib/especesExotiques'
 import BadgePro from '../components/BadgePro'
+import { t, enAnglais } from '../lib/i18n'
+import { ESPECES_CONFIG } from '../data/especes'
 
 /* Supabase renvoie au plus 1 000 lignes par requête : en mode espèce, on
    lit tout le catalogue par pages, puis on garde les fiches de l'espèce. */
@@ -164,7 +166,7 @@ export default function DroguesCategorie({ categorie, espece }) {
     <input
       type="text"
       className="recherche-input"
-      placeholder="Rechercher un médicament..."
+      placeholder={t('Rechercher un médicament...')}
       value={recherche}
       onChange={e => {
         setRecherche(e.target.value)
@@ -197,11 +199,11 @@ export default function DroguesCategorie({ categorie, espece }) {
 >
   <span className="recherche-item-nom">{m.nom}</span>
   <span className="recherche-cat">
-    {m.especes?.join(' / ')} — {m.sous_categories?.join(', ')}
+    {[m.especes?.map(e => ESPECES_CONFIG[e]?.label || e).join(' / '), m.sous_categories?.map(s => t(s)).join(', ')].filter(Boolean).join(' · ')}
   </span>
 </div>
       )) : (
-        <div className="recherche-item recherche-vide">Aucun résultat</div>
+        <div className="recherche-item recherche-vide">{t('Aucun résultat')}</div>
       )}
     </div>
   )}
@@ -216,7 +218,7 @@ export default function DroguesCategorie({ categorie, espece }) {
               className={`drogues-filtre-btn ${sousCategorieFiltree === sc ? 'actif' : ''}`}
               onClick={() => setSousCategorieFiltree(sc)}
             >
-              {sc}
+              {t(sc)}
             </button>
           ))}
         </div>
@@ -224,14 +226,15 @@ export default function DroguesCategorie({ categorie, espece }) {
 
       {/* ─── LISTE ──────────────────────────── */}
       {loading ? (
-        <div className="admin-loading">Chargement...</div>
+        <div className="admin-loading">{t('Chargement...')}</div>
       ) : (
         <div className="drogues-liste">
           {medsFiltres.length === 0 ? (
             <div className="admin-vide">
               {espece && medicaments.length === 0
-                ? `Aucun médicament pour ${NOMS_EXOTIQUES[espece]?.le}${categorie ? ' dans cette catégorie' : ''} pour l'instant.`
-                : 'Aucun médicament trouvé'}
+                ? t(categorie ? "Aucun médicament pour {le} dans cette catégorie pour l'instant." : "Aucun médicament pour {le} pour l'instant.",
+                  { le: enAnglais ? NOMS_EXOTIQUES[espece]?.en : NOMS_EXOTIQUES[espece]?.le })
+                : t('Aucun médicament trouvé')}
             </div>
           ) : (
             medsFiltres.map(m => (
@@ -250,15 +253,15 @@ export default function DroguesCategorie({ categorie, espece }) {
                 <div className="drogue-info">
                   <span className="drogue-nom">{m.nom}</span>
                   {espece && !categorie && m.categorie ? (
-                    <span className="drogue-sous-cat">{m.categorie}</span>
+                    <span className="drogue-sous-cat">{t(m.categorie)}</span>
                   ) : m.sous_categories?.length > 0 && (
-                    <span className="drogue-sous-cat">{m.sous_categories.join(', ')}</span>
+                    <span className="drogue-sous-cat">{m.sous_categories.map(s => t(s)).join(', ')}</span>
                   )}
                   {m.badge === 'equipe' && (
-                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--primary)', background: 'rgba(37,77,86,0.1)', padding: '2px 8px', borderRadius: 999, display: 'inline-block', marginTop: 2 }}>Équipe</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--primary)', background: 'rgba(37,77,86,0.1)', padding: '2px 8px', borderRadius: 999, display: 'inline-block', marginTop: 2 }}>{t('Équipe')}</span>
                   )}
                   {m.badge === 'personnel' && (
-                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-hint)', background: 'var(--bg-secondary)', padding: '2px 8px', borderRadius: 999, display: 'inline-block', marginTop: 2 }}>Personnel</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-hint)', background: 'var(--bg-secondary)', padding: '2px 8px', borderRadius: 999, display: 'inline-block', marginTop: 2 }}>{enAnglais ? 'Personal' : 'Personnel'}</span>
                   )}
                 </div>
 
@@ -276,7 +279,7 @@ export default function DroguesCategorie({ categorie, espece }) {
         return (
           <button
             className="btn-fab"
-            aria-label={peutAjouter ? 'Ajouter un médicament' : 'Ajouter un médicament (fonctionnalité Pro)'}
+            aria-label={peutAjouter ? t('Ajouter un médicament') : t('Ajouter un médicament (fonctionnalité Pro)')}
             onClick={() => peutAjouter
               ? navigate(`/drogues/ajouter?${[espece && `espece=${espece}`, categorie && `categorie=${encodeURIComponent(categorie)}`].filter(Boolean).join('&')}`)
               : setShowProMsg(true)}

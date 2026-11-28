@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { langueDe } from '../_shared/langue.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || ''
 const FROM = 'Adjuvet <noreply@adjuvet.app>'
@@ -86,7 +87,12 @@ Deno.serve(async (req) => {
 
   const email = invitation.email
   const lien = `${APP_URL}/rejoindre?token=${encodeURIComponent(invitation.token)}`
-  const nomAffiche = echapper(equipe?.nom || 'votre équipe')
+  /* Langue du courriel : celle du compte invité s'il existe déjà,
+     sinon celle de la personne qui invite. */
+  const { data: comptesInvites } = await supabase.from('profiles').select('id').eq('email', email).limit(1)
+  const langue = await langueDe(supabase, comptesInvites?.[0]?.id || user.id)
+  const en = langue === 'en'
+  const nomAffiche = echapper(equipe?.nom || (en ? 'your team' : 'votre équipe'))
   const adresseInvite = echapper(email)
 
   /* ══════════════════════════════════════════════════════════
@@ -118,14 +124,14 @@ Deno.serve(async (req) => {
      ══════════════════════════════════════════════════════════ */
 
   const html = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" lang="fr">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="${langue}">
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="x-apple-disable-message-reformatting" />
 <meta name="color-scheme" content="light" />
 <meta name="supported-color-schemes" content="light" />
-<title>Invitation &agrave; rejoindre ${nomAffiche}</title>
+<title>${en ? `Invitation to join ${nomAffiche}` : `Invitation &agrave; rejoindre ${nomAffiche}`}</title>
 <!--[if mso]><style type="text/css">body,table,td,a{font-family:Arial,Helvetica,sans-serif!important;}</style><![endif]-->
 <style type="text/css">
 :root{color-scheme:light;supported-color-schemes:light;}
@@ -159,7 +165,7 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;}
 </style>
 </head>
 <body class="fond" style="margin:0;padding:0;background-color:#EDECE9;background-image:linear-gradient(#EDECE9,#EDECE9);">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#EDECE9;">Vous avez re&ccedil;u une invitation &agrave; rejoindre ${nomAffiche} sur Adjuvet.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#EDECE9;">${en ? `You have been invited to join ${nomAffiche} on Adjuvet.` : `Vous avez re&ccedil;u une invitation &agrave; rejoindre ${nomAffiche} sur Adjuvet.`}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="fond" style="background-color:#EDECE9;background-image:linear-gradient(#EDECE9,#EDECE9);">
   <tr><td align="center" style="padding:32px 16px;">
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="conteneur" style="width:600px;max-width:600px;">
@@ -168,15 +174,15 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;}
           <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
             <tr><td class="bloc" align="center" style="padding:32px;">
               <img src="https://adjuvet.app/logo-adjuvet.png" width="132" alt="Adjuvet" style="display:block;width:132px;max-width:132px;height:auto;margin:0 auto 26px;" />
-              <h1 class="titre" style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:25px;line-height:1.25;font-weight:bold;color:#FFFFFF;text-align:center;">Invitation &agrave; rejoindre ${nomAffiche}</h1>
-              <p class="texte" style="margin:0 0 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#2E3A5C;text-align:center;">Bonjour,<br /><br />Vous avez re&ccedil;u une invitation &agrave; rejoindre <strong>${nomAffiche}</strong> sur Adjuvet.</p>
+              <h1 class="titre" style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:25px;line-height:1.25;font-weight:bold;color:#FFFFFF;text-align:center;">${en ? `Invitation to join ${nomAffiche}` : `Invitation &agrave; rejoindre ${nomAffiche}`}</h1>
+              <p class="texte" style="margin:0 0 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#2E3A5C;text-align:center;">${en ? `Hello,<br /><br />You have been invited to join <strong>${nomAffiche}</strong> on Adjuvet.` : `Bonjour,<br /><br />Vous avez re&ccedil;u une invitation &agrave; rejoindre <strong>${nomAffiche}</strong> sur Adjuvet.`}</p>
 
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
                 <tr>
                   <td class="bouton" align="center" style="border-radius:999px;background-color:#213058;background-image:linear-gradient(#213058,#213058);">
-                    <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${lien}" style="height:48px;v-text-anchor:middle;width:260px;" arcsize="50%" stroke="f" fillcolor="#213058"><w:anchorlock/><center style="color:#FFFFFF;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">Rejoindre l'&eacute;quipe &rarr;</center></v:roundrect><![endif]-->
+                    <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${lien}" style="height:48px;v-text-anchor:middle;width:260px;" arcsize="50%" stroke="f" fillcolor="#213058"><w:anchorlock/><center style="color:#FFFFFF;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">${en ? `Join the team &rarr;` : `Rejoindre l'&eacute;quipe &rarr;`}</center></v:roundrect><![endif]-->
                     <!--[if !mso]><!-->
-                    <a class="btn-texte" href="${lien}" style="display:inline-block;padding:15px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:999px;background-color:#213058;">Rejoindre l'&eacute;quipe &rarr;</a>
+                    <a class="btn-texte" href="${lien}" style="display:inline-block;padding:15px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:999px;background-color:#213058;">${en ? `Join the team &rarr;` : `Rejoindre l'&eacute;quipe &rarr;`}</a>
                     <!--<![endif]-->
                   </td>
                 </tr>
@@ -184,16 +190,16 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;}
 
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:26px;">
                 <tr><td class="encadre" style="background-color:#AD9ECF;background-image:linear-gradient(#AD9ECF,#AD9ECF);border-radius:14px;padding:16px 20px;text-align:center;">
-                  <p class="texte" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#2E3A5C;">Pas encore de compte&nbsp;? Vous pourrez le cr&eacute;er &agrave; partir de ce lien, avec l'adresse <strong>${adresseInvite}</strong>.</p>
+                  <p class="texte" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#2E3A5C;">${en ? `No account yet? You can create one from this link, with the address <strong>${adresseInvite}</strong>.` : `Pas encore de compte&nbsp;? Vous pourrez le cr&eacute;er &agrave; partir de ce lien, avec l'adresse <strong>${adresseInvite}</strong>.`}</p>
                 </td></tr>
               </table>
 
-              <p class="texte" style="margin:22px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#2E3A5C;text-align:center;">Si le bouton ne fonctionne pas, copiez cette adresse dans votre navigateur&nbsp;:<br /><a class="lien" href="${lien}" style="color:#213058;word-break:break-all;">${lien}</a></p>
+              <p class="texte" style="margin:22px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#2E3A5C;text-align:center;">${en ? `If the button doesn't work, copy this address into your browser:` : `Si le bouton ne fonctionne pas, copiez cette adresse dans votre navigateur&nbsp;:`}<br /><a class="lien" href="${lien}" style="color:#213058;word-break:break-all;">${lien}</a></p>
 
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:22px;">
                 <tr><td style="border-top:1px solid #8E7FB4;height:1px;line-height:1px;font-size:1px;">&nbsp;</td></tr>
               </table>
-              <p class="texte" style="margin:16px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#2E3A5C;text-align:center;">&Agrave; bient&ocirc;t sur Adjuvet&nbsp;!</p>
+              <p class="texte" style="margin:16px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#2E3A5C;text-align:center;">${en ? `See you soon on Adjuvet!` : `&Agrave; bient&ocirc;t sur Adjuvet&nbsp;!`}</p>
 
             </td></tr>
           </table>
@@ -201,7 +207,7 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;}
       </tr>
       <tr>
         <td align="center" style="padding:20px 16px 0;">
-          <p class="pied" style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#5A6070;">Adjuvet, par Vetlab Studio</p>
+          <p class="pied" style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#5A6070;">${en ? `Adjuvet, by Vetlab Studio` : `Adjuvet, par Vetlab Studio`}</p>
           <p class="pied" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#5A6070;"><a class="pied" href="https://adjuvet.app" style="color:#5A6070;text-decoration:underline;">adjuvet.app</a></p>
         </td>
       </tr>
@@ -221,7 +227,9 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;}
     body: JSON.stringify({
       from: FROM,
       to: [email],
-      subject: `Invitation à rejoindre ${(equipe?.nom || 'votre équipe').replace(/[\r\n]+/g, ' ')} sur Adjuvet`,
+      subject: en
+        ? `Invitation to join ${(equipe?.nom || 'your team').replace(/[\r\n]+/g, ' ')} on Adjuvet`
+        : `Invitation à rejoindre ${(equipe?.nom || 'votre équipe').replace(/[\r\n]+/g, ' ')} sur Adjuvet`,
       html,
     }),
   })

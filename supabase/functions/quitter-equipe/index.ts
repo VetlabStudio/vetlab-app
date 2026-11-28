@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { courrielsActifs, echapper, envoyerCourriel, gabaritCourriel } from '../_shared/courriel.ts'
+import { langueDe, salutationDe } from '../_shared/langue.ts'
 
 const APP_URL = (Deno.env.get('APP_URL') || 'https://adjuvet.app').replace(/\/+$/, '')
 
@@ -78,9 +79,24 @@ Deno.serve(async (req) => {
     const email = profil?.email || user.email
 
     if (email) {
+      const langue = await langueDe(supabase, user.id)
+      const salutation = salutationDe(profil?.nom, langue)
+      if (langue === 'en') {
+        const nomEquipeEn = equipe?.nom || 'the clinic'
+        const htmlEn = gabaritCourriel({
+          langue: 'en',
+          titre: `You left ${nomEquipeEn}`,
+          apercu: `Your departure from ${nomEquipeEn} on Adjuvet is confirmed.`,
+          titreHtml: 'Departure confirmed',
+          corpsHtml: `${salutation}<br /><br />You left <strong>${echapper(nomEquipeEn)}</strong> on Adjuvet. The clinic's drugs, protocols, notes and tasks are no longer available to you.<br /><br />Your account remains active on the Free plan. To rejoin the clinic, you will need a new invitation.`,
+          boutonTexte: 'Open Adjuvet',
+          boutonUrl: APP_URL,
+          noteHtml: 'Didn\'t leave the clinic yourself? Write to us at <a class="lien" href="mailto:info@vetlabstudio.ca" style="color:#213058;">info@vetlabstudio.ca</a>.',
+        })
+        await envoyerCourriel(email, `You left ${nomEquipeEn}`, htmlEn)
+        return json({ ok: true })
+      }
       const nomEquipe = equipe?.nom || 'la clinique'
-      const prenom = profil?.nom ? echapper(profil.nom.split(' ')[0]) : ''
-      const salutation = prenom ? `Bonjour ${prenom},` : 'Bonjour,'
       const html = gabaritCourriel({
         titre: `Vous avez quitté ${nomEquipe}`,
         apercu: `Votre départ de ${nomEquipe} sur Adjuvet est confirmé.`,

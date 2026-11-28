@@ -1,5 +1,16 @@
 import { t, enAnglais, locale } from './i18n'
 
+/* Notification écrite par le serveur (tâche, babillard, transfert,
+   signalement, départ d'un membre) : son modèle français et ses
+   variables (donnees.modele) sont traduits ici, dans la langue de la
+   personne qui lit. Les anciennes n'ont que leur message en français. */
+export function texteNotification(n) {
+  const d = n?.donnees
+  if (!d?.modele) return n?.message
+  const texte = t(d.modele, d)
+  return d.reponse ? `${texte} ${t("Message de l'équipe Adjuvet : {reponse}", d)}` : texte
+}
+
 /* Notifications « activité de la clinique » : un collègue a ajouté,
    modifié ou retiré un médicament ou un protocole de la clinique.
    La base enregistre les faits (donnees) ; le texte est composé ici,

@@ -5,7 +5,7 @@ import { TitreContext } from '../context/NavigationContext'
 import { useProfil } from '../context/ProfilContext'
 import PopupPro from '../components/PopupPro'
 import { t, enLangue } from '../lib/i18n'
-import BadgePro from '../components/BadgePro'
+import { PageGabarit, GroupeGabarit, ActionGabarit, LigneProcedure } from '../components/GabaritSection'
 
 export default function LaboProtocoles() {
   const navigate = useNavigate()
@@ -65,66 +65,30 @@ export default function LaboProtocoles() {
 
   if (loading) return <div className="admin-loading">{t('Chargement...')}</div>
 
-  return (
-    <div className="drogues-page">
-      <div className="labo-section-titre">{t('Procédures d\'analyse')}</div>
+  const action = peutAjouter
+    ? <ActionGabarit texte={t('Ajouter un protocole')} onClick={() => navigate(`/labo/nouveau?categorie=${categorieId}`)} />
+    : !estEquipe && <ActionGabarit texte={t('Ajouter un protocole')} pro proToujours onClick={() => setShowProMsg(true)} />
 
-      <div className="labo-protocoles-grid">
+  return (
+    <PageGabarit>
+      <GroupeGabarit titre={t('Procédures de laboratoire')} action={action}>
         {protocoles.map(p => (
-          <button
+          <LigneProcedure
             key={p.id}
-            className="labo-protocole-btn"
+            titre={p.titre}
+            domaine="bleu"
             onClick={() => navigate(`/labo/protocole/${p.id}?type=${p.type}`)}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
-          >
-            <span style={{ textAlign: 'left' }}>{p.titre}</span>
-            {p.badge === 'equipe' && (
-              <span style={{
-                fontSize: 10, fontWeight: 700, flexShrink: 0,
-                color: 'var(--primary)', background: 'rgba(37,77,86,0.1)',
-                padding: '2px 8px', borderRadius: 999,
-              }}>{t('Équipe')}</span>
-            )}
-            {p.badge === 'personnel' && (
-              <span style={{
-                fontSize: 10, fontWeight: 700, flexShrink: 0,
-                color: 'var(--text-hint)', background: 'var(--bg-secondary)',
-                padding: '2px 8px', borderRadius: 999,
-              }}>{t('Personnel')}</span>
-            )}
-          </button>
+            badge={p.badge === 'equipe'
+              ? <span className="gabarit-pastille">{t('Équipe')}</span>
+              : p.badge === 'personnel' && <span className="gabarit-pastille gabarit-pastille--perso">{t('Personnel')}</span>}
+          />
         ))}
         {protocoles.length === 0 && (
           <p className="admin-vide">{t('Aucun protocole dans cette catégorie.')}</p>
         )}
-      </div>
-
-      {/* Bouton ajouter — visible seulement pour Pro solo ou admin/proprio équipe */}
-      {peutAjouter && (
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
-          <button
-            className="labo-btn-ajouter"
-            style={{ width: '100%' }}
-            onClick={() => navigate(`/labo/nouveau?categorie=${categorieId}`)}
-          >
-            <i className="ti ti-plus"></i> {t('Ajouter un protocole')}
-          </button>
-        </div>
-      )}
-
-      {!peutAjouter && !estEquipe && (
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
-          <button
-            className="labo-btn-ajouter"
-            style={{ width: '100%' }}
-            onClick={() => setShowProMsg(true)}
-          >
-            <i className="ti ti-plus"></i> {t('Ajouter un protocole')} <BadgePro enLigne toujours />
-          </button>
-        </div>
-      )}
+      </GroupeGabarit>
 
       {showProMsg && <PopupPro onClose={() => setShowProMsg(false)} />}
-    </div>
+    </PageGabarit>
   )
 }

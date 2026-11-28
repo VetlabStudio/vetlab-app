@@ -2,6 +2,7 @@ import Stripe from 'npm:stripe@14'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { synchroniserCourrielStripe } from '../_shared/stripeCourriel.ts'
 import { JOURS_ESSAI, aDejaEuAbonnement, essaiDejaUtilise } from '../_shared/essai.ts'
+import { langueDe, localeStripe, localesClientStripe } from '../_shared/langue.ts'
 
 const APP_URL = (Deno.env.get('APP_URL') || 'https://adjuvet.app').replace(/\/+$/, '')
 
@@ -104,6 +105,7 @@ Deno.serve(async (req) => {
     .single()
 
   let customerId = profil?.stripe_customer_id
+  const langue = await langueDe(supabase, user.id)
   // A déjà eu un abonnement qui a démarré (même annulé) : l'essai gratuit a servi.
   let dejaAbonne = false
 
@@ -127,6 +129,7 @@ Deno.serve(async (req) => {
       email: profil?.email || user.email,
       name: profil?.nom || '',
       metadata: { supabase_user_id: user.id },
+      preferred_locales: localesClientStripe(langue),
     })
     customerId = customer.id
     await supabase.from('profiles').update({ stripe_customer_id: customerId }).eq('id', user.id)
@@ -161,7 +164,7 @@ Deno.serve(async (req) => {
        (un code à 100 % n'en demande pas). */
     payment_method_collection: essai ? 'always' : 'if_required',
     ...(essai ? { subscription_data: { trial_period_days: JOURS_ESSAI } } : {}),
-    locale: 'fr',
+    locale: localeStripe(langue),
     ui_mode: 'embedded',
     /* Paiement terminé dans la fenêtre intégrée, sans recharger l'app :
        la page Abonnement prend le relais. */

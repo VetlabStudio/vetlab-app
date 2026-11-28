@@ -1,6 +1,7 @@
 import Stripe from 'npm:stripe@14'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { courrielsActifs, echapper, envoyerCourriel, gabaritCourriel } from '../_shared/courriel.ts'
+import { type Langue, formaterDateLangue, langueDe, localeStripe, localesClientStripe, salutationDe } from '../_shared/langue.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, { apiVersion: '2023-10-16' })
 const PRICE_EQUIPE = Deno.env.get('STRIPE_PRICE_EQUIPE') || ''
@@ -28,8 +29,8 @@ function json(body: object, status = 200) {
 
 const expireLe = (creeLe: string) => new Date(new Date(creeLe).getTime() + JOURS_VALIDITE * 86400000)
 
-function formaterDate(d: Date): string {
-  return d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Toronto' })
+function formaterDate(d: Date, langue: Langue = 'fr'): string {
+  return formaterDateLangue(d, langue)
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -146,6 +147,7 @@ Deno.serve(async (req) => {
       user_id: cibleId,
       type: 'transfert',
       message: `${nomDemandeur} veut vous transférer la propriété de ${nomEquipe}.`,
+      donnees: { modele: '{nom} veut vous transférer la propriété de {equipe}.', nom: nomDemandeur, equipe: nomEquipe },
       reference_type: 'transfert',
       reference_id: transfert.id,
       lu: false,
@@ -156,10 +158,19 @@ Deno.serve(async (req) => {
       // Profil sans courriel : on prend celui du compte de connexion.
       const emailCible = cible?.email || (await supabase.auth.admin.getUserById(cibleId)).data?.user?.email
       if (emailCible) {
-        const cibleNom = cible?.nom
-        const prenom = cibleNom ? echapper(cibleNom.split(' ')[0]) : ''
-        const salutation = prenom ? `Bonjour ${prenom},` : 'Bonjour,'
-        const html = gabaritCourriel({
+        const langueCible = await langueDe(supabase, cibleId)
+        const salutation = salutationDe(cible?.nom, langueCible)
+        const nomEquipeEn = equipe.nom || 'your clinic'
+        const html = langueCible === 'en' ? gabaritCourriel({
+          langue: 'en',
+          titre: `Transfer of ${nomEquipeEn}`,
+          apercu: `${nomDemandeur} wants to transfer ownership of the clinic to you.`,
+          titreHtml: 'Ownership transfer',
+          corpsHtml: `${salutation}<br /><br /><strong>${echapper(nomDemandeur)}</strong> would like to transfer ownership of <strong>${echapper(nomEquipeEn)}</strong> to you on Adjuvet.<br /><br />To accept, you will enter your credit card: the Team subscription will then be in your name. No charge before the end of the period already paid.`,
+          boutonTexte: 'View the request',
+          boutonUrl: 'https://adjuvet.app/equipe/transfert',
+          noteHtml: `This request expires on ${formaterDate(expireLe(transfert.cree_le), 'en')}.`,
+        }) : gabaritCourriel({
           titre: `Transfert de ${nomEquipe}`,
           apercu: `${nomDemandeur} veut vous transférer la propriété de la clinique.`,
           titreHtml: 'Transfert de propri&eacute;t&eacute;',
@@ -168,7 +179,7 @@ Deno.serve(async (req) => {
           boutonUrl: 'https://adjuvet.app/equipe/transfert',
           noteHtml: `Cette demande expire le ${finValidite}.`,
         })
-        await envoyerCourriel(emailCible, `${nomDemandeur} veut vous transférer ${nomEquipe}`, html)
+        await envoyerCourriel(emailCible, langueCible === 'en' ? `${nomDemandeur} wants to transfer ${nomEquipeEn} to you` : `${nomDemandeur} veut vous transférer ${nomEquipe}`, html)
       } else {
         console.warn(`Courriel de transfert non envoyé : aucune adresse pour le compte ${cibleId}`)
       }
@@ -196,18 +207,19 @@ Deno.serve(async (req) => {
     if (!t) return json({ transfert: null })
 
     const { data: equipe } = await supabase.from('equipes').select('nom, max_membres').eq('id', t.equipe_id).maybeSingle()
+    const langue = await langueDe(supabase, user.id)
     const sub = await abonnementEquipeDe(t.demandeur_id).catch(() => null)
     const sieges = sub?.items.data[0]?.quantity || equipe?.max_membres || null
     const premierPrelevement = sub && (sub.status === 'active' || sub.status === 'trialing')
-      ? formaterDate(new Date(sub.current_period_end * 1000))
+      ? formaterDate(new Date(sub.current_period_end * 1000), langue)
       : null
 
     return json({
       transfert: {
         id: t.id,
         nomDemandeur: await nomDe(t.demandeur_id),
-        nomEquipe: equipe?.nom || 'la clinique',
-        expireLe: formaterDate(expireLe(t.cree_le)),
+        nomEquipe: equipe?.nom || (langue === 'en' ? 'the clinic' : 'la clinique'),
+        expireLe: formaterDate(expireLe(t.cree_le), langue),
         sieges,
         premierPrelevement,
       },
@@ -221,10 +233,12 @@ Deno.serve(async (req) => {
 
     await supabase.from('transferts_propriete')
       .update({ statut: 'refuse', termine_le: new Date().toISOString() }).eq('id', t.id)
+    const nomRefus = await nomDe(user.id)
     await supabase.from('notifications').insert({
       user_id: t.demandeur_id,
       type: 'transfert',
-      message: `${await nomDe(user.id)} a refusé le transfert de propriété.`,
+      message: `${nomRefus} a refusé le transfert de propriété.`,
+      donnees: { modele: '{nom} a refusé le transfert de propriété.', nom: nomRefus },
       reference_type: null,
       reference_id: null,
       lu: false,
@@ -282,11 +296,13 @@ Deno.serve(async (req) => {
         customerId = null
       }
     }
+    const langueClient = await langueDe(supabase, user.id)
     if (!customerId) {
       const customer = await stripe.customers.create({
         email: profil?.email || user.email,
         name: profil?.nom || '',
         metadata: { supabase_user_id: user.id },
+        preferred_locales: localesClientStripe(langueClient),
       })
       customerId = customer.id
       await supabase.from('profiles').update({ stripe_customer_id: customerId }).eq('id', user.id)
@@ -297,7 +313,7 @@ Deno.serve(async (req) => {
       mode: 'subscription',
       line_items: [{ price: PRICE_EQUIPE, quantity }],
       payment_method_collection: 'always',
-      locale: 'fr',
+      locale: localeStripe(langueClient),
       ui_mode: 'embedded',
       // Paiement terminé dans la fenêtre intégrée, sans recharger l'app.
       redirect_on_completion: 'if_required',

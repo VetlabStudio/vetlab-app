@@ -10,5 +10,6 @@ import chirurgie from './chirurgie'
 import equipe from './equipe'
 import soins from './soins'
 import exotiques from './exotiques'
+import pharmacologie from './pharmacologie'
 
-export default { ...commun, ...navigation, ...compte, ...sources, ...outils, ...labo, ...chirurgie, ...equipe, ...soins, ...exotiques }
+export default { ...commun, ...navigation, ...compte, ...sources, ...outils, ...labo, ...chirurgie, ...equipe, ...soins, ...exotiques, ...pharmacologie }

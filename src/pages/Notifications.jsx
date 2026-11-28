@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { compterSignalementsEnAttente } from '../lib/signalementsAttente'
 import { t, tn, locale } from '../lib/i18n'
-import { texteActivite, ilYa } from '../lib/activiteEquipe'
+import { texteActivite, texteNotification, ilYa } from '../lib/activiteEquipe'
 import PastilleMembre from '../components/PastilleMembre'
 
 export default function Notifications() {
@@ -125,7 +125,7 @@ export default function Notifications() {
                         <i className="ti ti-bell"></i>
                       </div>
                       <div className="notif-item-texte">
-                        <p className="notif-item-message">{n.message}</p>
+                        <p className="notif-item-message">{texteNotification(n)}</p>
                         <p className="notif-item-date">
                           {new Date(n.created_at).toLocaleString(locale, {
                             day: 'numeric', month: 'long',

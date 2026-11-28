@@ -6,8 +6,19 @@ import { TitreContext } from '../context/NavigationContext'
 import { useProfil } from '../context/ProfilContext'
 import PopupPro from '../components/PopupPro'
 import SignalerErreur from '../components/SignalerErreur'
-import { t, enAnglais, enLangue } from '../lib/i18n'
+import { t, tn, enAnglais, enLangue } from '../lib/i18n'
 import BadgePro from '../components/BadgePro'
+import Minuteur from '../components/Minuteur'
+import { GroupeGabarit, LigneReference } from '../components/GabaritSection'
+import { SECTIONS_LABO, SECTION_LABO_DEFAUT } from '../data/sectionsLabo'
+import { minuteurEtape, minuteurInitial, contenuEtape } from '../lib/etapes'
+import { ChampAttention, ChampMinuteur } from '../components/ChampsEtape'
+
+/* Cases cochées (matériel, étapes faites), gardées le temps de la
+   session de l'app : on peut aller voir une référence et revenir. */
+function lireCoches(cle) {
+  try { return JSON.parse(sessionStorage.getItem(cle)) || {} } catch { return {} }
+}
 
 export default function LaboProtocoleDetail() {
   const navigate = useNavigate()
@@ -28,6 +39,9 @@ export default function LaboProtocoleDetail() {
 
   // Incrémenté pour relire le protocole (après un enregistrement ou une annulation).
   const [version, setVersion] = useState(0)
+  const [nomCategorie, setNomCategorie] = useState('')
+  const [toutVoir, setToutVoir] = useState(false)
+  const [toutesCoches, setToutesCoches] = useState({})
 
   /* « actif » écarte la réponse d'un chargement devenu périmé.
      L'affichage démarre déjà en chargement ; recharger() le remet. */
@@ -66,7 +80,7 @@ export default function LaboProtocoleDetail() {
           .eq('protocole_id', protocoleId)
 
         const etapesFusionnees = (etapesBase || []).map(base => {
-          const e = enLangue(base, ['titre', 'description'])
+          const e = enLangue(base, ['titre', 'description', 'attention'])
           const mod = (userMods || []).find(m => m.etape_id === e.id)
           return {
             ...e,
@@ -96,6 +110,35 @@ export default function LaboProtocoleDetail() {
   useEffect(() => {
     return () => setTitreCustom('')
   }, [setTitreCustom])
+
+  // Nom de la section du protocole, pour la pastille sous le titre.
+  const categorieId = protocole?.categorie_id
+  useEffect(() => {
+    if (!categorieId) return
+    let actif = true
+    supabase.from('labo_categories').select('nom, nom_en').eq('id', categorieId).maybeSingle()
+      .then(({ data }) => { if (actif && data) setNomCategorie(enLangue(data, ['nom']).nom) })
+    return () => { actif = false }
+  }, [categorieId])
+
+  const cleCoches = `adjuvet_protocole:${type}:${protocoleId}`
+  const coches = toutesCoches[cleCoches] ?? lireCoches(cleCoches)
+  function enregistrerCoches(nouvelles) {
+    setToutesCoches(prev => ({ ...prev, [cleCoches]: nouvelles }))
+    try { sessionStorage.setItem(cleCoches, JSON.stringify(nouvelles)) } catch { /* stockage indisponible */ }
+  }
+  function basculer(liste, id) {
+    const actuelles = new Set(coches[liste] || [])
+    if (actuelles.has(id)) actuelles.delete(id)
+    else actuelles.add(id)
+    enregistrerCoches({ ...coches, [liste]: [...actuelles] })
+  }
+
+  // Le minuteur affiché devient un réglage visible et modifiable.
+  function passerEnEdition() {
+    setEtapes(prev => prev.map(e => ({ ...e, minuteur: minuteurInitial(e) })))
+    setModeEdit(true)
+  }
 
   function recharger() {
     setLoading(true)
@@ -150,6 +193,8 @@ export default function LaboProtocoleDetail() {
       ordre: etape.ordre,
       titre: etape.titre,
       description: etape.description,
+      minuteur: etape.minuteur ?? null,
+      attention: etape.attention?.trim() || null,
       visible: etape.visible ?? true,
     })
   }
@@ -170,6 +215,8 @@ export default function LaboProtocoleDetail() {
           ordre: etape.ordre,
           titre: etape.titre,
           description: etape.description,
+          minuteur: etape.minuteur ?? null,
+          attention: etape.attention?.trim() || null,
           visible: etape.visible ?? true,
         })
       } else {
@@ -177,6 +224,8 @@ export default function LaboProtocoleDetail() {
           ordre: etape.ordre,
           titre: etape.titre,
           description: etape.description,
+          minuteur: etape.minuteur ?? null,
+          attention: etape.attention?.trim() || null,
           visible: etape.visible ?? true,
         }).eq('id', etape.id)
       }
@@ -192,6 +241,8 @@ export default function LaboProtocoleDetail() {
       id: `new-${Date.now()}`,
       titre: t('Étape {n}', { n: prev.length + 1 }),
       description: '',
+      attention: '',
+      minuteur: 0,
       visible: true,
       ordre: prev.length,
       isNew: true,
@@ -215,40 +266,58 @@ async function supprimerProtocole() {
   const etapesVisibles = modeEdit ? etapes : etapes.filter(e => e.visible !== false)
   const materielAffiche = materiel.filter(m => m.trim())
 
-  return (
-    <div className="labo-detail-page">
+  const section = SECTIONS_LABO[protocole.categorie_id] || SECTION_LABO_DEFAUT
+  const source = type === 'base'
+    ? t('Protocole Adjuvet')
+    : protocole.equipe_id ? t('Protocole de la clinique')
+    : protocole.protocole_base_id ? t('Version personnalisée') : t('Protocole personnel')
+  const materielCoche = new Set(coches.materiel || [])
+  const etapesFaites = new Set(coches.etapes || [])
+  const nbFaites = etapesVisibles.filter(e => etapesFaites.has(String(e.id))).length
+  // Un protocole de la clinique ne se modifie que par le propriétaire et les admins.
+  const peutModifier = !(type === 'user' && protocole.equipe_id && roleEquipe !== 'admin' && roleEquipe !== 'proprietaire')
+  const actionModifier = peutModifier && (
+    <button type="button" className="gabarit-action" onClick={() => (type === 'base' && !estPro ? setShowProMsg(true) : passerEnEdition())}>
+      <i className="ti ti-adjustments-horizontal" aria-hidden="true"></i>
+      {type === 'base' ? t('Personnaliser') : t('Modifier')}
+      {type === 'base' && <BadgePro enLigne />}
+    </button>
+  )
 
-      {/* ─── ACTIONS ────────────────────────── */}
-      <div className="labo-actions">
-        {modeEdit ? (
-          <>
-            <button className="labo-btn-secondary" onClick={() => { setModeEdit(false); recharger() }}>
-              {t('Annuler')}
-            </button>
-            <button className="labo-btn-reorganiser" onClick={() => setShowReorganiser(true)}>
-              {t('Réorganiser')}
-            </button>
-            <button className="labo-btn-primary" onClick={sauvegarderModifications}>
-              {t('Enregistrer')}
-            </button>
-          </>
-        ) : (
-          // Un protocole de la clinique ne se modifie que par le propriétaire et les admins.
-          type === 'user' && protocole?.equipe_id && roleEquipe !== 'admin' && roleEquipe !== 'proprietaire' ? null : (
-          <button className="labo-btn-secondary" onClick={() => {
-  if (type === 'base' && !estPro) {
-    setShowProMsg(true)
-  } else {
-    setModeEdit(true)
-  }
-}}>
-  {type === 'base'
-    ? <>{t('Personnaliser ce protocole')} <BadgePro enLigne /></>
-    : t('Modifier le protocole')}
-</button>
-          )
-        )}
-      </div>
+  return (
+    <div className={`labo-detail-page protocole-page protocole-page--${section.domaine}`}>
+
+      {/* ─── SECTION ET SOURCE, SOUS LE TITRE ─── */}
+      {!modeEdit && (
+        <div className="protocole-meta">
+          {nomCategorie && <span className="protocole-pastille">{nomCategorie}</span>}
+          <span className="protocole-source">{source}</span>
+          <span className="protocole-meta-actions">
+            {(materielCoche.size > 0 || nbFaites > 0) && (
+              <button type="button" className="protocole-decocher" onClick={() => enregistrerCoches({})}>
+                <i className="ti ti-rotate" aria-hidden="true"></i>
+                {t('Tout décocher')}
+              </button>
+            )}
+            {materielAffiche.length === 0 && actionModifier}
+          </span>
+        </div>
+      )}
+
+      {/* ─── ACTIONS (mode édition) ─────────── */}
+      {modeEdit && (
+        <div className="labo-actions">
+          <button className="labo-btn-secondary" onClick={() => { setModeEdit(false); recharger() }}>
+            {t('Annuler')}
+          </button>
+          <button className="labo-btn-reorganiser" onClick={() => setShowReorganiser(true)}>
+            {t('Réorganiser')}
+          </button>
+          <button className="labo-btn-primary" onClick={sauvegarderModifications}>
+            {t('Enregistrer')}
+          </button>
+        </div>
+      )}
 
       {/* ─── TITRE ──────────────────────────── */}
 {modeEdit && (
@@ -266,7 +335,7 @@ async function supprimerProtocole() {
 )}
 
       {/* ─── MATÉRIEL ───────────────────────── */}
-      {(modeEdit || materielAffiche.length > 0) && (
+      {modeEdit && (
         <div className="labo-etape-card" style={{ padding: 14 }}>
           <h3 className="labo-etape-titre" style={{ margin: '0 0 12px 0' }}>{t('Liste de matériel')}</h3>
           {modeEdit ? (
@@ -310,6 +379,29 @@ async function supprimerProtocole() {
         </div>
       )}
 
+      {/* ─── MATÉRIEL À COCHER (vue) ───────── */}
+      {!modeEdit && materielAffiche.length > 0 && (
+        <GroupeGabarit titre={`${t('Matériel')} · ${materielAffiche.length}`} action={actionModifier}>
+          <div className="protocole-materiel">
+            {(toutVoir ? materielAffiche : materielAffiche.slice(0, 4)).map((item, i) => {
+              const coche = materielCoche.has(item)
+              return (
+                <label key={i} className={`protocole-materiel-item${coche ? ' coche' : ''}`}>
+                  <input type="checkbox" checked={coche} onChange={() => basculer('materiel', item)} />
+                  <span>{item}</span>
+                </label>
+              )
+            })}
+            {materielAffiche.length > 4 && (
+              <button type="button" className="protocole-voir-plus" onClick={() => setToutVoir(v => !v)}>
+                <i className={`ti ${toutVoir ? 'ti-chevron-up' : 'ti-chevron-down'}`} aria-hidden="true"></i>
+                {toutVoir ? t('Voir moins') : tn(materielAffiche.length - 4, "Voir l'autre", 'Voir les {n} autres')}
+              </button>
+            )}
+          </div>
+        </GroupeGabarit>
+      )}
+
       {/* ─── ÉTAPES ─────────────────────────── */}
       {modeEdit ? (
       <div className="labo-etapes">
@@ -335,6 +427,16 @@ async function supprimerProtocole() {
               placeholder={t('Description de l\'étape...')}
               rows={3}
             />
+            <div className="champs-etape champs-etape--carte">
+              <ChampAttention
+                valeur={etape.attention}
+                onChange={v => setEtapes(prev => prev.map(et => et.id === etape.id ? { ...et, attention: v } : et))}
+              />
+              <ChampMinuteur
+                valeur={etape.minuteur}
+                onChange={n => setEtapes(prev => prev.map(et => et.id === etape.id ? { ...et, minuteur: n } : et))}
+              />
+            </div>
 
             {/* Actions edit */}
             <div className="labo-etape-edit-actions">
@@ -356,25 +458,58 @@ async function supprimerProtocole() {
         ))}
       </div>
       ) : (
-        <div className="postop-section">
-          <div className="postop-section-header">
-            <div className="postop-section-icone" style={{ background: '#254D5618', color: '#254D56' }}>
-              <i className="ti ti-list-check"></i>
-            </div>
-            <h2 className="postop-section-titre">{protocole.titre}</h2>
-          </div>
-          <ol className="postop-liste">
-            {etapesVisibles.map((etape, index) => (
-              <li key={etape.id} className="postop-liste-item">
-                <span className="postop-num">{index + 1}</span>
-                <span className="postop-texte">
-                  <strong>{etape.titre}</strong>
-                  {etape.description && <><br />{etape.description}</>}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <>
+          <GroupeGabarit
+            titre={t('Étapes')}
+            action={etapesVisibles.length > 0 && (
+              <span className="protocole-progression">
+                {t('{faites} sur {total} faites', { faites: nbFaites, total: etapesVisibles.length })}
+              </span>
+            )}
+          >
+            <ol className="protocole-etapes">
+              {etapesVisibles.map((etape, index) => {
+                const faite = etapesFaites.has(String(etape.id))
+                const { texte, attentions } = contenuEtape(etape)
+                const duree = minuteurEtape(etape)
+                return (
+                  <li key={etape.id} className={`protocole-etape${faite ? ' faite' : ''}`}>
+                    <button
+                      type="button"
+                      className="protocole-etape-num"
+                      onClick={() => basculer('etapes', String(etape.id))}
+                      aria-pressed={faite}
+                      aria-label={t('Étape {n} faite', { n: index + 1 })}
+                    >
+                      {faite ? <i className="ti ti-check" aria-hidden="true"></i> : index + 1}
+                    </button>
+                    <div className="protocole-etape-corps">
+                      <button type="button" className="protocole-etape-titre" onClick={() => basculer('etapes', String(etape.id))}>
+                        {etape.titre}
+                      </button>
+                      {!faite && texte && <p className="protocole-etape-texte">{texte}</p>}
+                      {!faite && attentions.map(a => (
+                        <div key={a} className="protocole-attention">
+                          <i className="ti ti-alert-triangle" aria-hidden="true"></i>
+                          <span>{a}</span>
+                        </div>
+                      ))}
+                      {!faite && duree && <Minuteur minutes={duree} />}
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          </GroupeGabarit>
+
+          {section.references.length > 0 && (
+            <GroupeGabarit titre={t('Références')}>
+              {section.references.map(r => (
+                <LigneReference key={r.id} titre={r.label} icone={r.icone} svg={r.svg} pro={r.pro} onClick={() => navigate(r.route)} />
+              ))}
+            </GroupeGabarit>
+          )}
+        </>
       )}
 
       {modeEdit && (

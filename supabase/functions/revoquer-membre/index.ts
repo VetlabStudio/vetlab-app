@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { courrielsActifs, echapper, envoyerCourriel, gabaritCourriel } from '../_shared/courriel.ts'
+import { langueDe, salutationDe } from '../_shared/langue.ts'
 
 const APP_URL = (Deno.env.get('APP_URL') || 'https://adjuvet.app').replace(/\/+$/, '')
 
@@ -93,9 +94,24 @@ Deno.serve(async (req) => {
     const email = membre?.email || (await supabase.auth.admin.getUserById(membreUserId)).data?.user?.email
 
     if (email) {
+      const langue = await langueDe(supabase, membreUserId)
+      const salutation = salutationDe(membre?.nom, langue)
+      if (langue === 'en') {
+        const nomEquipeEn = equipe?.nom || 'the clinic'
+        const htmlEn = gabaritCourriel({
+          langue: 'en',
+          titre: `Access removed: ${nomEquipeEn}`,
+          apercu: `Your access to ${nomEquipeEn} on Adjuvet has been removed.`,
+          titreHtml: 'Access removed',
+          corpsHtml: `${salutation}<br /><br />Your access to <strong>${echapper(nomEquipeEn)}</strong> on Adjuvet has been removed by the person who manages the clinic. The clinic's drugs, protocols, notes and tasks are no longer available to you.<br /><br />Your account remains active on the Free plan. You can upgrade to Pro at any time from the app.`,
+          boutonTexte: 'Open Adjuvet',
+          boutonUrl: APP_URL,
+          noteHtml: 'Think this is a mistake? Contact the person who manages the clinic.',
+        })
+        await envoyerCourriel(email, `Your access to ${nomEquipeEn} has been removed`, htmlEn)
+        return json({ ok: true })
+      }
       const nomEquipe = equipe?.nom || 'la clinique'
-      const prenom = membre?.nom ? echapper(membre.nom.split(' ')[0]) : ''
-      const salutation = prenom ? `Bonjour ${prenom},` : 'Bonjour,'
       const html = gabaritCourriel({
         titre: `Accès retiré : ${nomEquipe}`,
         apercu: `Votre accès à ${nomEquipe} sur Adjuvet a été retiré.`,

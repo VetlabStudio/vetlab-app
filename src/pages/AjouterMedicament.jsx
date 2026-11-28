@@ -5,6 +5,8 @@ import { traduireErreur } from '../lib/messagesErreur'
 import { TitreContext } from '../context/NavigationContext'
 import { useProfil } from '../context/ProfilContext'
 import { ESPECES_EXOTIQUES, estExotiqueSeulement } from '../lib/especesExotiques'
+import { t, chiffres } from '../lib/i18n'
+import { ESPECES_CONFIG } from '../data/especes'
 
 const CATEGORIES = [
   'Anesthésiques / Analgésiques',
@@ -138,13 +140,13 @@ export default function AjouterMedicament() {
 
   async function sauvegarder() {
     setErreur('')
-    if (!form.nom.trim())     return setErreur('Le nom est requis.')
-    if (!form.categorie)      return setErreur('La catégorie est requise.')
-    if (!form.especes.length) return setErreur('Choisir au moins une espèce.')
+    if (!form.nom.trim())     return setErreur(t('Le nom est requis.'))
+    if (!form.categorie)      return setErreur(t('La catégorie est requise.'))
+    if (!form.especes.length) return setErreur(t('Choisir au moins une espèce.'))
     // Exotiques : une posologie sans dose par kg (bain, gouttes, par animal) est permise.
     const posologieSeule = estExotiqueSeulement(form.especes) && !form.dose_min
-    if (!form.dose_min && !posologieSeule) return setErreur('La dose est requise.')
-    if (!form.concentration && !posologieSeule) return setErreur('La concentration est requise.')
+    if (!form.dose_min && !posologieSeule) return setErreur(t('La dose est requise.'))
+    if (!form.concentration && !posologieSeule) return setErreur(t('La concentration est requise.'))
 
     setSauvegarde(true)
     const { data: { user } } = await supabase.auth.getUser()
@@ -189,10 +191,10 @@ export default function AjouterMedicament() {
 
         {/* NOM */}
         <div className="form-groupe">
-          <label className="form-label">Nom *</label>
+          <label className="form-label">{t('Nom *')}</label>
           <input
             className="form-input"
-            placeholder="Nom du médicament"
+            placeholder={t('Nom du médicament')}
             value={form.nom}
             onChange={e => handleChange('nom', e.target.value)}
           />
@@ -200,10 +202,10 @@ export default function AjouterMedicament() {
 
         {/* INDICATION */}
         <div className="form-groupe">
-          <label className="form-label">Indication</label>
+          <label className="form-label">{t('Indication')}</label>
           <input
             className="form-input"
-            placeholder="Indication clinique"
+            placeholder={t('Indication clinique')}
             value={form.indication}
             onChange={e => handleChange('indication', e.target.value)}
           />
@@ -211,15 +213,15 @@ export default function AjouterMedicament() {
 
         {/* CATÉGORIE */}
         <div className="form-groupe">
-          <label className="form-label">Catégorie *</label>
+          <label className="form-label">{t('Catégorie *')}</label>
           <select
             className="form-input form-select"
             value={form.categorie}
             onChange={e => handleChange('categorie', e.target.value)}
           >
-            <option value="">Choisir une catégorie</option>
+            <option value="">{t('Choisir une catégorie')}</option>
             {CATEGORIES.map(c => (
-              <option key={c} value={c}>{c}</option>
+              <option key={c} value={c}>{t(c)}</option>
             ))}
           </select>
         </div>
@@ -227,11 +229,11 @@ export default function AjouterMedicament() {
         {/* SOUS-CATÉGORIES */}
 {sousCategoriesDisponibles.length > 0 && (
   <div className="form-groupe">
-    <label className="form-label">Sous-catégorie(s)</label>
+    <label className="form-label">{t('Sous-catégorie(s)')}</label>
     <div className="voies-liste">
       {sousCategoriesDisponibles.map(sc => (
         <label key={sc.id} className="voie-item">
-          <span>{sc.nom}</span>
+          <span>{t(sc.nom)}</span>
           <input
             type="checkbox"
             checked={(form.sous_categories || []).includes(sc.nom)}
@@ -255,44 +257,44 @@ export default function AjouterMedicament() {
 
         {/* ESPÈCES */}
         <div className="form-groupe">
-          <label className="form-label">Espèce(s) *</label>
+          <label className="form-label">{t('Espèce(s) *')}</label>
           <div className="espece-choisir">
             <span className="espece-choisie-texte">
               {form.especes.length
-                ? form.especes.map(e => e.charAt(0).toUpperCase() + e.slice(1)).join(', ')
-                : 'Aucune espèce choisie'}
+                ? form.especes.map(e => ESPECES_CONFIG[e]?.label || e).join(', ')
+                : t('Aucune espèce choisie')}
             </span>
             <button type="button" className="btn-choisir-espece" onClick={() => setPopupEspece(true)}>
-              Choisir
+              {t('Choisir')}
             </button>
           </div>
         </div>
 
         {/* TYPE DE DOSE */}
         <div className="form-groupe">
-          <label className="form-label">Dosage *</label>
+          <label className="form-label">{t('Dosage *')}</label>
           <div className="toggle-groupe">
-            <button type="button" className={`toggle-btn ${form.type_dose === 'fixe' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'fixe')}>Dose fixe</button>
-            <button type="button" className={`toggle-btn ${form.type_dose === 'min_max' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'min_max')}>Dose min/max</button>
+            <button type="button" className={`toggle-btn ${form.type_dose === 'fixe' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'fixe')}>{t('Dose fixe')}</button>
+            <button type="button" className={`toggle-btn ${form.type_dose === 'min_max' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'min_max')}>{t('Dose min/max')}</button>
           </div>
           {form.type_dose === 'fixe' ? (
             <div className="input-avec-unite">
-              <input className="form-input" type="text" inputMode="decimal" placeholder="Dose" value={form.dose_min} onChange={e => handleChange('dose_min', e.target.value)} />
+              <input className="form-input" type="text" inputMode="decimal" placeholder={t('Dose')} value={form.dose_min} onChange={e => handleChange('dose_min', e.target.value)} />
               <select className="form-select-unite" value={form.unite_dose} onChange={e => handleChange('unite_dose', e.target.value)}>
-                {UNITES_DOSE.map(u => <option key={u}>{u}</option>)}
+                {UNITES_DOSE.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
               </select>
             </div>
           ) : (
             <div className="input-min-max">
               <div className="input-avec-unite">
-                <input className="form-input" placeholder="Dose min" type="text" inputMode="decimal" value={form.dose_min} onChange={e => handleChange('dose_min', e.target.value)} />
+                <input className="form-input" placeholder={t('Dose min')} type="text" inputMode="decimal" value={form.dose_min} onChange={e => handleChange('dose_min', e.target.value)} />
                 <select className="form-select-unite" value={form.unite_dose} onChange={e => handleChange('unite_dose', e.target.value)}>
-                  {UNITES_DOSE.map(u => <option key={u}>{u}</option>)}
+                  {UNITES_DOSE.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
                 </select>
               </div>
               <div className="input-avec-unite">
-                <input className="form-input" placeholder="Dose max" type="text" inputMode="decimal" value={form.dose_max} onChange={e => handleChange('dose_max', e.target.value)} />
-                <span className="unite-fixe">{form.unite_dose}</span>
+                <input className="form-input" placeholder={t('Dose max')} type="text" inputMode="decimal" value={form.dose_max} onChange={e => handleChange('dose_max', e.target.value)} />
+                <span className="unite-fixe">{chiffres(form.unite_dose)}</span>
               </div>
             </div>
           )}
@@ -300,22 +302,22 @@ export default function AjouterMedicament() {
 
         {/* CONCENTRATION */}
         <div className="form-groupe">
-          <label className="form-label">Concentration *</label>
+          <label className="form-label">{t('Concentration *')}</label>
           <div className="input-avec-unite">
-            <input className="form-input" type="text" inputMode="decimal" placeholder="Concentration" value={form.concentration} onChange={e => handleChange('concentration', e.target.value)} />
+            <input className="form-input" type="text" inputMode="decimal" placeholder={t('Concentration')} value={form.concentration} onChange={e => handleChange('concentration', e.target.value)} />
             <select className="form-select-unite" value={form.unite_concentration} onChange={e => handleChange('unite_concentration', e.target.value)}>
-              {UNITES_CONC.map(u => <option key={u}>{u}</option>)}
+              {UNITES_CONC.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
             </select>
           </div>
         </div>
 
         {/* VOIES */}
         <div className="form-groupe">
-          <label className="form-label">Voies d'administration</label>
+          <label className="form-label">{t('Voies d\'administration')}</label>
           <div className="voies-liste">
             {VOIES.map(voie => (
               <label key={voie} className="voie-item">
-                <span>{voie}</span>
+                <span>{t(voie)}</span>
                 <input type="checkbox" checked={form.voies_admin.includes(voie)} onChange={() => toggleVoie(voie)} />
               </label>
             ))}
@@ -324,32 +326,32 @@ export default function AjouterMedicament() {
 
         {/* INTERACTIONS */}
         <div className="form-groupe">
-          <label className="form-label">Interactions médicamenteuses</label>
-          <textarea className="form-textarea" placeholder="Interactions..." value={form.interactions} onChange={e => handleChange('interactions', e.target.value)} rows={4} />
+          <label className="form-label">{t('Interactions médicamenteuses')}</label>
+          <textarea className="form-textarea" placeholder={t('Interactions...')} value={form.interactions} onChange={e => handleChange('interactions', e.target.value)} rows={4} />
         </div>
 
         {/* EFFETS SECONDAIRES */}
         <div className="form-groupe">
-          <label className="form-label">Effets secondaires</label>
-          <textarea className="form-textarea" placeholder="Effets secondaires..." value={form.effets_secondaires} onChange={e => handleChange('effets_secondaires', e.target.value)} rows={4} />
+          <label className="form-label">{t('Effets secondaires')}</label>
+          <textarea className="form-textarea" placeholder={t('Effets secondaires...')} value={form.effets_secondaires} onChange={e => handleChange('effets_secondaires', e.target.value)} rows={4} />
         </div>
 
         {/* CONTRE INDICATIONS */}
         <div className="form-groupe">
-          <label className="form-label">Contre indications et précautions</label>
-          <textarea className="form-textarea" placeholder="Contre indications..." value={form.contre_indications} onChange={e => handleChange('contre_indications', e.target.value)} rows={4} />
+          <label className="form-label">{t('Contre-indications et précautions')}</label>
+          <textarea className="form-textarea" placeholder={t('Contre-indications...')} value={form.contre_indications} onChange={e => handleChange('contre_indications', e.target.value)} rows={4} />
         </div>
 
         {/* NOTES */}
         <div className="form-groupe">
-          <label className="form-label">Notes</label>
-          <textarea className="form-textarea" placeholder="Notes..." value={form.notes} onChange={e => handleChange('notes', e.target.value)} rows={4} />
+          <label className="form-label">{t('Notes')}</label>
+          <textarea className="form-textarea" placeholder={t('Notes...')} value={form.notes} onChange={e => handleChange('notes', e.target.value)} rows={4} />
         </div>
 
         {erreur && <div className="form-erreur">{erreur}</div>}
 
         <button className="btn-sauvegarder" onClick={sauvegarder} disabled={sauvegarde}>
-          {sauvegarde ? 'Sauvegarde...' : 'Ajouter'}
+          {sauvegarde ? t('Sauvegarde...') : t('Ajouter')}
         </button>
 
       </div>
@@ -359,7 +361,7 @@ export default function AjouterMedicament() {
         <div className="popup-overlay" onClick={() => setPopupEspece(false)}>
           <div className="popup-card" onClick={e => e.stopPropagation()}>
             <div className="popup-header">
-              <span>Choisir une ou plusieurs espèce(s)</span>
+              <span>{t('Choisir une ou plusieurs espèce(s)')}</span>
               <button className="popup-close" onClick={() => setPopupEspece(false)}>✕</button>
             </div>
             <div className="popup-especes">
@@ -388,14 +390,14 @@ export default function AjouterMedicament() {
   <label key={esp.id} className="popup-espece-item">
     <input type="checkbox" checked={form.especes.includes(esp.id)} onChange={() => toggleEspece(esp.id)} />
     {esp.icone
-      ? <img src={esp.icone} alt={esp.label} className="espece-icone-popup" style={esp.ratio ? { width: 28 * esp.ratio } : undefined} />
+      ? <img src={esp.icone} alt={t(esp.label)} className="espece-icone-popup" style={esp.ratio ? { width: 28 * esp.ratio } : undefined} />
       : <div className="espece-icone-popup espece-icone-placeholder"></div>
     }
-    <span>{esp.label}</span>
+    <span>{t(esp.label)}</span>
   </label>
 ))}
             </div>
-            <button className="btn-sauvegarder" onClick={() => setPopupEspece(false)}>Confirmer</button>
+            <button className="btn-sauvegarder" onClick={() => setPopupEspece(false)}>{t('Confirmer')}</button>
           </div>
         </div>
       )}

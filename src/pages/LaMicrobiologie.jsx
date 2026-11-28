@@ -1,20 +1,15 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import BadgePro from '../components/BadgePro'
 import { useProfil } from '../context/ProfilContext'
 import PopupPro from '../components/PopupPro'
 import { t, enLangue } from '../lib/i18n'
+import { PageGabarit, GroupeGabarit, ActionGabarit, LigneProcedure, LigneReference } from '../components/GabaritSection'
+import { SECTIONS_LABO } from '../data/sectionsLabo'
 
 const CATEGORIE_ID = 'e216b2ee-59c8-4ea8-a06e-92c0f6f05ee5'
 
-const REFERENCES = [
-  { id: 'prelevement', label: t('Guide de prélèvement'), icone: 'ti-test-pipe', route: '/labo/microbiologie/prelevement', pro: true },
-  { id: 'cultures', label: t('Interprétation des cultures'), icone: 'ti-flask', route: '/labo/microbiologie/cultures', pro: true },
-  { id: 'antibiogramme', label: t('Antibiogramme'), icone: 'ti-circle-check', route: '/labo/microbiologie/antibiogramme', pro: true },
-  { id: 'bacteries', label: t('Bactéries courantes'), icone: 'ti-bug', route: '/labo/microbiologie/bacteries', pro: true },
-  { id: 'levures', label: t('Caractéristiques des levures'), icone: 'ti-circle-dotted', route: '/labo/microbiologie/levures', pro: true },
-]
+const { references: REFERENCES, domaine: DOMAINE } = SECTIONS_LABO[CATEGORIE_ID]
 
 export default function LaMicrobiologie() {
   const navigate = useNavigate()
@@ -42,44 +37,49 @@ export default function LaMicrobiologie() {
   }, [])
 
   return (
-    <div className="drogues-page">
+    <PageGabarit>
 
-      <div className="labo-section-titre">{t('Procédures d\'analyse')}</div>
-      <div className="labo-protocoles-grid">
-        {loading ? <div className="admin-loading">{t('Chargement...')}</div>
-          : protocoles.length === 0 ? <p className="admin-vide">{t('Aucun protocole dans cette catégorie.')}</p>
-          : protocoles.map(p => (
-            <button key={p.id} className="labo-protocole-btn" onClick={() => navigate(`/labo/protocole/${p.id}?type=${p.type}`)}>
-              <span style={{ flex: 1 }}>{p.titre}</span>
-              <i className="ti ti-chevron-right" style={{ fontSize: 14, color: 'var(--text-hint)', flexShrink: 0 }}></i>
-            </button>
-          ))}
-      </div>
+      <GroupeGabarit
+        titre={t('Procédures de laboratoire')}
+        action={!lectureSeule && (
+          // Un membre de la clinique consulte les protocoles sans en ajouter.
+          <ActionGabarit
+            texte={t('Ajouter un protocole')}
+            pro
+            onClick={() => estPro ? navigate(`/labo/nouveau?categorie=${CATEGORIE_ID}`) : setShowProMsg(true)}
+          />
+        )}
+      >
+        {loading ? (
+          <div className="admin-loading">{t('Chargement...')}</div>
+        ) : protocoles.length === 0 ? (
+          <p className="admin-vide">{t('Aucun protocole dans cette catégorie.')}</p>
+        ) : (
+          protocoles.map(p => (
+            <LigneProcedure
+              key={p.id}
+              titre={p.titre}
+              domaine={DOMAINE}
+              onClick={() => navigate(`/labo/protocole/${p.id}?type=${p.type}`)}
+            />
+          ))
+        )}
+      </GroupeGabarit>
 
-      {/* Un membre de la clinique consulte les protocoles sans en ajouter. */}
-      {!lectureSeule && (
-        <button className="labo-btn-ajouter" onClick={() => estPro ? navigate(`/labo/nouveau?categorie=${CATEGORIE_ID}`) : setShowProMsg(true)}>
-          <i className="ti ti-plus"></i> {t('Ajouter un protocole')} <BadgePro enLigne />
-        </button>
-      )}
-
-      <div className="labo-section-titre" style={{ marginTop: 8 }}>{t('Références & Interprétation')}</div>
-      <div className="labo-protocoles-grid">
+      <GroupeGabarit titre={t('Références')}>
         {REFERENCES.map(r => (
-          <button
+          <LigneReference
             key={r.id}
-            className="labo-protocole-btn"
+            titre={r.label}
+            icone={r.icone}
+            svg={r.svg}
+            pro={r.pro}
             onClick={() => navigate(r.route)}
-            style={{ position: 'relative' }}
-          >
-            <i className={`ti ${r.icone}`} style={{ fontSize: 20, color: 'var(--primary)', flexShrink: 0 }}></i>
-            <span style={{ flex: 1 }}>{r.label}</span>
-            {r.pro && <BadgePro enLigne />}
-          </button>
+          />
         ))}
-      </div>
+      </GroupeGabarit>
 
       {showProMsg && <PopupPro onClose={() => setShowProMsg(false)} />}
-    </div>
+    </PageGabarit>
   )
 }

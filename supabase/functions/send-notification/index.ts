@@ -61,6 +61,8 @@ Deno.serve(async (req) => {
      d'Adjuvet.
      ════════════════════════════════════════════════════════════ */
   let message: string
+  // Modèle français avec ses variables : l'app le traduit dans la langue de chaque destinataire.
+  let donnees: Record<string, string>
   let referenceType: string
   let destinatairesPermis: Set<string> | null = null
 
@@ -76,6 +78,10 @@ Deno.serve(async (req) => {
     message = toute
       ? `${auteur} a tagué toute l'équipe dans le babillard`
       : `${auteur} vous a tagué dans le babillard`
+    donnees = {
+      modele: toute ? "{auteur} a tagué toute l'équipe dans le babillard" : '{auteur} vous a tagué dans le babillard',
+      auteur,
+    }
     referenceType = 'babillard'
   } else if (type === 'tache_assignee') {
     const { data: tache } = await supabase
@@ -86,6 +92,7 @@ Deno.serve(async (req) => {
       .maybeSingle()
     if (!tache) return json({ error: 'Tâche introuvable' }, 404)
     message = `${auteur} vous a assigné une tâche : ${(tache.titre || '').slice(0, 200)}`
+    donnees = { modele: '{auteur} vous a assigné une tâche : {titre}', auteur, titre: (tache.titre || '').slice(0, 200) }
     referenceType = 'tache'
     // Seule la personne assignée est prévenue.
     destinatairesPermis = new Set(tache.assignee_id ? [tache.assignee_id] : [])
@@ -114,6 +121,7 @@ Deno.serve(async (req) => {
       user_id: uid,
       type,
       message,
+      donnees,
       reference_type: referenceType,
       reference_id: referenceId,
       lu: false,

@@ -1,8 +1,34 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { ProfilContext } from './ProfilContext'
+import { langue } from '../lib/i18n'
 
 const TIMEOUT_MS = 8000
+
+/* La langue de l'app sert aussi au serveur : courriels, notifications
+   et pages Stripe (profiles.langue), courriels de connexion
+   (user_metadata.langue). On ne l'écrit que si elle a changé, et une
+   seule fois par ouverture de l'app (le profil peut se charger deux
+   fois de suite au démarrage). */
+let majLangueCompte = false
+const languesEnvoyees = new Set()
+function synchroniserLangue(user, profil) {
+  const cle = `${user.id}:${langue}`
+  if (languesEnvoyees.has(cle)) return
+  languesEnvoyees.add(cle)
+  // Colonne absente (script SQL pas encore lancé) : rien à faire.
+  if (profil && 'langue' in profil && profil.langue !== langue) {
+    supabase.from('profiles').update({ langue }).eq('id', user.id)
+      .then(({ error }) => { if (error) console.warn('Langue du profil non enregistrée :', error.message) })
+  }
+  if (user.user_metadata?.langue !== langue) {
+    majLangueCompte = true
+    supabase.auth.updateUser({ data: { langue } })
+      .then(({ error }) => {
+        if (error) { majLangueCompte = false; console.warn('Langue du compte non enregistrée :', error.message) }
+      })
+  }
+}
 
 function avecTimeout(promise, ms) {
   return Promise.race([
@@ -20,6 +46,8 @@ export function ProfilProvider({ children }) {
     let initialLoad = true
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (initialLoad) { initialLoad = false; return }
+      // Notre propre mise à jour de la langue : le profil n'a pas changé.
+      if (_event === 'USER_UPDATED' && majLangueCompte) { majLangueCompte = false; return }
       if (session) chargerProfil()
       else {
         setProfil(null)
@@ -80,6 +108,7 @@ export function ProfilProvider({ children }) {
 
     setProfil(profilData)
     setChargement(false)
+    synchroniserLangue(user, profilData)
   }
 
   const estPro = profil?.plan === 'pro' || profil?.plan === 'equipe'

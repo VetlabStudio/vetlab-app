@@ -30,7 +30,7 @@ export default {
   "Choisir l'espèce": "Choose the species",
   "Espèce : {espece}. Changer d'espèce": "Species: {espece}. Change species",
   "Poids de l'animal": "Patient weight",
-  "Ex: 10": "e.g. 10",
+  "Ex: 10": "E.g. 10",
   "Poids invalide, entrez une valeur supérieure à 0.": "Invalid weight, enter a value greater than 0.",
   "masquer les formules": "hide formulas",
   "changer de formule": "change formula",

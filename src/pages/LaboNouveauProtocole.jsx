@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useProfil } from '../context/ProfilContext'
 import { t } from '../lib/i18n'
+import { ChampAttention, ChampMinuteur } from '../components/ChampsEtape'
 
 export default function LaboNouveauProtocole() {
   const navigate = useNavigate()
@@ -18,7 +19,7 @@ export default function LaboNouveauProtocole() {
   const [titre, setTitre] = useState('')
   const [materiel, setMateriel] = useState([''])
   const [etapes, setEtapes] = useState(() => [
-    { id: Date.now(), titre: '', description: '' },
+    { id: Date.now(), titre: '', description: '', attention: '', minuteur: 0 },
   ])
   const [sauvegarde, setSauvegarde] = useState(false)
 
@@ -41,6 +42,8 @@ export default function LaboNouveauProtocole() {
       id: Date.now(),
       titre: '',
       description: '',
+      attention: '',
+      minuteur: 0,
     }])
   }
 
@@ -80,6 +83,8 @@ export default function LaboNouveauProtocole() {
             ordre: i,
             titre: etapes[i].titre,
             description: etapes[i].description,
+            attention: etapes[i].attention?.trim() || null,
+            minuteur: etapes[i].minuteur || 0,
             visible: true,
           })
         }
@@ -178,6 +183,11 @@ export default function LaboNouveauProtocole() {
                   rows={3}
                   style={{ width: '100%', margin: 0 }}
                 />
+              </div>
+
+              <div className="champs-etape">
+                <ChampAttention valeur={etape.attention} onChange={v => modifierEtape(etape.id, 'attention', v)} />
+                <ChampMinuteur valeur={etape.minuteur} onChange={n => modifierEtape(etape.id, 'minuteur', n)} />
               </div>
 
             </div>

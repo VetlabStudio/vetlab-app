@@ -28,7 +28,7 @@ export default function Header() {
       <button className="header-back" onClick={retour} aria-label={t('Retour')}>
         <i className="ti ti-arrow-left" aria-hidden="true"></i>
       </button>
-      <h1 style={{ textAlign: 'center', maxWidth: 'calc(100% - 80px)', lineHeight: 1.3, margin: 0, fontSize: 20 }}>{titre}</h1>
+      <h1 className="header-titre">{titre}</h1>
     </header>
   )
 }

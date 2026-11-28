@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import IndicateurMotDePasse from '../components/IndicateurMotDePasse'
 import CorrespondanceMotDePasse from '../components/CorrespondanceMotDePasse'
 import { verifierMotDePasse } from '../lib/motDePasse'
+import { langue } from '../lib/i18n'
 
 const JOURS_VALIDITE = 7
 
@@ -124,7 +125,7 @@ export default function RejoindreEquipe() {
     setLoading(true)
 
     const { data, error } = await supabase.functions.invoke('signup-and-accept-invitation', {
-      body: { token, email: invitation.email, password: motDePasse, nom: nom.trim() },
+      body: { token, email: invitation.email, password: motDePasse, nom: nom.trim(), langue },
     })
 
     if (error || (data && !data.ok && !data.error)) {

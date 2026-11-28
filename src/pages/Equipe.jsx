@@ -5,6 +5,8 @@ import { useProfil } from '../context/ProfilContext'
 import AvisRenseignementsClients from '../components/AvisRenseignementsClients'
 import { cleRecherche } from '../lib/recherche'
 import PastilleMembre from '../components/PastilleMembre'
+import { texteNotification } from '../lib/activiteEquipe'
+import { locale } from '../lib/i18n'
 
 const COULEURS = ['#F8F6B8', '#BBE6D5', '#BCAADC', '#B8D4F5', '#EDECE9', '#F5C9B8']
 
@@ -1229,9 +1231,9 @@ function ClocheMini() {
                       cursor: n.reference_type ? 'pointer' : 'default',
                     }}
                   >
-                    <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, lineHeight: 1.4 }}>{n.message}</p>
+                    <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, lineHeight: 1.4 }}>{texteNotification(n)}</p>
                     <p style={{ fontSize: 11, color: 'var(--text-hint)', margin: '4px 0 0' }}>
-                      {new Date(n.created_at).toLocaleString('fr-CA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      {new Date(n.created_at).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
                 ))}

@@ -11,6 +11,8 @@ import { arrondirDose, arrondirMcg, calculComprimes } from '../lib/doses'
 import { ChoixForme, ChampTeneur, ResultatComprimes } from '../components/Comprimes'
 import { ESPECES_EXOTIQUES, estExotiqueSeulement } from '../lib/especesExotiques'
 import BadgePro from '../components/BadgePro'
+import { t, chiffres } from '../lib/i18n'
+import { ESPECES_CONFIG } from '../data/especes'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -36,7 +38,7 @@ function DemarcheCollapsible({ resultat, poids, unitePoids }) {
   return (
     <div className="demarche-card">
       <button className="demarche-header" onClick={() => setOuvert(!ouvert)}>
-        <h2>Démarche de calcul</h2>
+        <h2>{t('Démarche de calcul')}</h2>
         <i className={`ti ${ouvert ? 'ti-chevron-up' : 'ti-chevron-down'}`}></i>
       </button>
       {ouvert && (
@@ -44,21 +46,21 @@ function DemarcheCollapsible({ resultat, poids, unitePoids }) {
           <div className="demarche-etape">
             <span className="demarche-num">1</span>
             <div>
-              <p className="demarche-titre">Poids converti en kg</p>
+              <p className="demarche-titre">{t('Poids converti en kg')}</p>
               <p className="demarche-calcul">
-                {unitePoids === 'lb'
+                {chiffres(unitePoids === 'lb'
                   ? `${poids} lb ÷ 2,205 = ${resultat.poidsKg} kg`
                   : unitePoids === 'g'
                   ? `${poids} g ÷ 1000 = ${resultat.poidsKg} kg`
-                  : `${resultat.poidsKg} kg`}
+                  : `${resultat.poidsKg} kg`)}
               </p>
             </div>
           </div>
           <div className="demarche-etape">
             <span className="demarche-num">2</span>
             <div>
-              <p className="demarche-titre">Dose sélectionnée</p>
-              <p className="demarche-calcul">{resultat.poso} {resultat.uniteDose}</p>
+              <p className="demarche-titre">{t('Dose sélectionnée')}</p>
+              <p className="demarche-calcul">{resultat.poso} {chiffres(resultat.uniteDose)}</p>
             </div>
           </div>
           {resultat.etapes.map((etape, i) => (
@@ -66,7 +68,7 @@ function DemarcheCollapsible({ resultat, poids, unitePoids }) {
               <span className="demarche-num">{i + 3}</span>
               <div>
                 <p className="demarche-titre">{etape.titre}</p>
-                <p className="demarche-calcul">{etape.calcul}</p>
+                <p className="demarche-calcul">{chiffres(etape.calcul)}</p>
               </div>
             </div>
           ))}
@@ -87,7 +89,7 @@ function Posologie({ texte }) {
   const reste = lignes.filter(l => !l.startsWith('Attention : ')).join('\n').trim()
   return (
     <div className="resultat-card fiche-posologie">
-      <h2>Doses</h2>
+      <h2>{t('Doses')}</h2>
       {attentions.map(a => (
         <div key={a} className="avertissement-plage fiche-posologie-attention">
           <i className="ti ti-alert-triangle" aria-hidden="true"></i>
@@ -200,7 +202,7 @@ useEffect(() => {
   const nom = medicament?.nom
   if (nom) setTitreCustom(nom)
   // Au retour vers une liste (une espèce exotique), ne pas effacer le titre qu'elle a repris.
-  return () => setTitreCustom(t => (t === nom ? '' : t))
+  return () => setTitreCustom(titre => (titre === nom ? '' : titre))
 }, [medicament?.nom, setTitreCustom])
 
   const poidsSaisi = lireNombrePositif(poids)
@@ -280,7 +282,7 @@ useEffect(() => {
         comprimes: calcul,
         etapes: [
           {
-            titre: 'Dose totale = poids (kg) × posologie',
+            titre: t('Dose totale = poids (kg) × posologie'),
             calcul: uniteChoisie === 'mcg/kg' ? `${kg} kg × ${poso} mcg/kg = ${mcg} mcg = ${mg} mg` : `${kg} kg × ${poso} mg/kg = ${mg} mg`,
           },
           ...calcul.etapes,
@@ -318,8 +320,8 @@ useEffect(() => {
       volume: formaterVolume(volume),
       volumeTropPetit: volume < VOLUME_MINIMAL,
       etapes: [
-        { titre: 'Dose totale = poids (kg) × posologie', calcul: etapeDose },
-        { titre: 'Volume = dose totale ÷ concentration', calcul: etapeVolume },
+        { titre: t('Dose totale = poids (kg) × posologie'), calcul: etapeDose },
+        { titre: t('Volume = dose totale ÷ concentration'), calcul: etapeVolume },
       ],
     } }
   }, [poidsSaisi, unitePoids, posologie, posoValide, concSaisie, teneurSaisie, uniteTeneur, enComprimes, medicament, uniteBase, uniteConc, uniteConvertible, uniteChoisie])
@@ -341,13 +343,13 @@ useEffect(() => {
   }
 
   const plageTexte = medicament?.dose_min && medicament?.dose_max
-    ? `Recommandé : ${versChoisie(medicament.dose_min)} à ${versChoisie(medicament.dose_max)} ${uniteChoisie}`
+    ? t('Recommandé : {min} à {max} {unite}', { min: versChoisie(medicament.dose_min), max: versChoisie(medicament.dose_max), unite: chiffres(uniteChoisie) })
     : medicament?.dose_min
-    ? `Recommandé : ${versChoisie(medicament.dose_min)} ${uniteChoisie}`
+    ? t('Recommandé : {dose} {unite}', { dose: versChoisie(medicament.dose_min), unite: chiffres(uniteChoisie) })
     : null
 
-  if (idValide && loading) return <div className="admin-loading">Chargement...</div>
-  if (!medicament) return <div className="admin-vide">Médicament introuvable</div>
+  if (idValide && loading) return <div className="admin-loading">{t('Chargement...')}</div>
+  if (!medicament) return <div className="admin-vide">{t('Médicament introuvable')}</div>
 
   return (
     <div className="fiche-page">
@@ -364,22 +366,13 @@ useEffect(() => {
            <IconesEspeces especes={medicament.especes} taille={40} />
      <span className="fiche-espece-label">
   {medicament.especes?.length > 0
-    ? medicament.especes.map(e => {
-        const labels = {
-          chien: 'Chien', chat: 'Chat', cheval: 'Cheval', vache: 'Vache',
-          mouton: 'Mouton', lama: 'Lama', lapin: 'Lapin', furet: 'Furet',
-          oiseau: 'Oiseau', serpent: 'Serpent', lezard: 'Lézard', tortue: 'Tortue',
-          poisson: 'Poisson', amphibien: 'Amphibien', rongeur: 'Rongeur',
-          chinchilla: 'Chinchilla', cobaye: 'Cochon d\'Inde', herisson: 'Hérisson',
-        }
-        return labels[e] || e
-      }).join(', ')
+    ? medicament.especes.map(e => ESPECES_CONFIG[e]?.label || e).join(', ')
     : ''}
 </span></div>
         {/* Un médicament de la clinique ne se modifie que par le propriétaire et les admins. */}
         {!(estMedCustom && medicament?.equipe_id && roleEquipe !== 'admin' && roleEquipe !== 'proprietaire') && (
         <button className="labo-btn-secondary-medicament" style={{ fontSize: 12, padding: '6px 12px' }} onClick={() => estPro ? navigate(`/drogues/fiche/${id}/personnaliser`) : setShowProMsg(true)}>
-  <i className="ti ti-edit" style={{ marginRight: 4 }}></i>Modifier <BadgePro enLigne />
+  <i className="ti ti-edit" style={{ marginRight: 4 }}></i>{t('Modifier')} <BadgePro enLigne />
 </button>
         )}
       </div>
@@ -394,17 +387,17 @@ useEffect(() => {
 
           {/* Poids */}
           <div className="champ">
-  <label>Poids de l'animal</label>
+  <label>{t('Poids de l\'animal')}</label>
   <div className="champ-input">
     <div className="champ-icone-wrapper">
-      <img src="/icone-poids.svg" alt="poids" />
+      <img src="/icone-poids.svg" alt={t('poids')} />
     </div>
     <input
       type="text"
       inputMode="decimal"
       value={poids}
       onChange={e => setPoids(e.target.value.replace(',', '.'))}
-      placeholder={unitePoids === 'g' ? 'Ex: 350' : 'Ex: 5.2'}
+      placeholder={unitePoids === 'g' ? t('Ex: 350') : t('Ex: 5.2')}
     />
     <div className="radio-groupe">
       {avecGrammes && (
@@ -415,42 +408,42 @@ useEffect(() => {
     </div>
   </div>
   {invalide(poids, poidsSaisi) && (
-    <p className="fluido-erreur">Poids invalide, entrez une valeur supérieure à 0.</p>
+    <p className="fluido-erreur">{t('Poids invalide, entrez une valeur supérieure à 0.')}</p>
   )}
 </div>
 
           {/* Posologie */}
           <div className="champ">
-  <label>Posologie</label>
+  <label>{t('Posologie')}</label>
   <div className="champ-input">
     <div className="champ-icone-wrapper">
-      <img src="/icone-seringue.svg" alt="posologie" />
+      <img src="/icone-seringue.svg" alt={t('posologie')} />
     </div>
     <input
       type="text"
       inputMode="decimal"
       value={posologie}
       onChange={e => setPosologie(e.target.value.replace(',', '.'))}
-      placeholder="Ex: 0.05"
+      placeholder={t('Ex: 0.05')}
     />
     {uniteConvertible ? (
       <div className="radio-groupe">
         {Object.keys(UNITES_POSO).map(u => (
-          <button key={u} className={`radio-btn ${uniteChoisie === u ? 'active' : ''}`} onClick={() => changerUnitePoso(u)}>{u}</button>
+          <button key={u} className={`radio-btn ${uniteChoisie === u ? 'active' : ''}`} onClick={() => changerUnitePoso(u)}>{chiffres(u)}</button>
         ))}
       </div>
     ) : (
-      <span className="unite-fixe">{uniteBase}</span>
+      <span className="unite-fixe">{chiffres(uniteBase)}</span>
     )}
   </div>
   {invalide(posologie, posoValide) && (
-    <p className="fluido-erreur">Posologie invalide, entrez une valeur supérieure à 0.</p>
+    <p className="fluido-erreur">{t('Posologie invalide, entrez une valeur supérieure à 0.')}</p>
   )}
   {plageTexte && <p className="range-hint">{plageTexte}</p>}
   {horsPlage && (
     <div className="avertissement-plage">
       <i className="ti ti-alert-triangle"></i>
-      Dosage hors de la plage recommandée — veuillez confirmer avec le vétérinaire responsable.
+      {t('Dosage hors de la plage recommandée. Veuillez confirmer avec le vétérinaire responsable.')}
     </div>
   )}
 </div>
@@ -462,22 +455,22 @@ useEffect(() => {
           ) : (
           /* Concentration */
           <div className="champ">
-  <label>Concentration</label>
+  <label>{t('Concentration')}</label>
   <div className="champ-input">
     <div className="champ-icone-wrapper">
-      <img src="/icone-fluido.svg" alt="concentration" />
+      <img src="/icone-fluido.svg" alt={t('concentration')} />
     </div>
     <input
       type="text"
       inputMode="decimal"
       value={concentration}
       onChange={e => setConcentration(e.target.value.replace(',', '.'))}
-      placeholder="Ex: 10"
+      placeholder={t('Ex: 10')}
     />
-    <span className="unite-fixe">{uniteConc}</span>
+    <span className="unite-fixe">{chiffres(uniteConc)}</span>
   </div>
   {invalide(concentration, concSaisie) && (
-    <p className="fluido-erreur">Concentration invalide, entrez une valeur supérieure à 0.</p>
+    <p className="fluido-erreur">{t('Concentration invalide, entrez une valeur supérieure à 0.')}</p>
   )}
 </div>
           )}
@@ -486,18 +479,18 @@ useEffect(() => {
           <div className="resultat-card">
   <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
     <div className="champ-icone-wrapper">
-      <img src="/icone-calc.svg" alt="résultats" />
+      <img src="/icone-calc.svg" alt={t('résultats')} />
     </div>
-    Résultats
+    {t('Résultats')}
   </h2>
   <div className="resultat-ligne">
     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <div className="champ-icone-wrapper">
-        <img src="/icone-seringue.svg" alt="dose" />
+        <img src="/icone-seringue.svg" alt={t('dose')} />
       </div>
-      Dose totale
+      {t('Dose totale')}
     </span>
-    <strong>{resultat ? resultat.doseTotale : '—'}</strong>
+    <strong>{resultat ? chiffres(resultat.doseTotale) : '—'}</strong>
   </div>
   {enComprimes ? (
     <ResultatComprimes resultat={resultat?.comprimes || null} />
@@ -505,9 +498,9 @@ useEffect(() => {
   <div className="resultat-ligne">
     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <div className="champ-icone-wrapper">
-        <img src="/icone-fluido.svg" alt="volume" />
+        <img src="/icone-fluido.svg" alt={t('volume')} />
       </div>
-      Volume à administrer
+      {t('Volume à administrer')}
     </span>
     <strong>{resultat ? `${resultat.volume} mL` : '—'}</strong>
   </div>
@@ -515,17 +508,17 @@ useEffect(() => {
   {!enComprimes && resultat?.volumeTropPetit && (
     <div className="avertissement-plage">
       <i className="ti ti-alert-triangle"></i>
-      Volume inférieur à 0,05 mL : difficile à mesurer avec précision. Une concentration plus faible (autre formulation ou dilution) peut être nécessaire, à voir avec le vétérinaire.
+      {t('Volume inférieur à 0,05 mL : difficile à mesurer avec précision. Une concentration plus faible (autre formulation ou dilution) peut être nécessaire, à voir avec le vétérinaire.')}
     </div>
   )}
   <div className="resultat-ligne">
-    <span>Voies</span>
-    <strong>{medicament.voies_admin?.join(', ') || '—'}</strong>
+    <span>{t('Voies')}</span>
+    <strong>{medicament.voies_admin?.map(v => t(v)).join(', ') || '—'}</strong>
   </div>
 </div>
           <div className="calc-avertissement">
   <i className="ti ti-alert-circle"></i>
-  Valide toujours le dosage avec un vétérinaire avant d'administrer un médicament. Ce calculateur est un outil d'aide, votre jugement clinique prime en tout temps.
+  {t('Valide toujours le dosage avec un vétérinaire avant d\'administrer un médicament. Ce calculateur est un outil d\'aide, votre jugement clinique prime en tout temps.')}
 </div>
 
           {/* Démarche */}
@@ -537,35 +530,35 @@ useEffect(() => {
         ) : (
           <div className="calc-avertissement">
             <i className="ti ti-alert-circle"></i>
-            Valide toujours le dosage avec un vétérinaire avant d'administrer un médicament. Votre jugement clinique prime en tout temps.
+            {t('Valide toujours le dosage avec un vétérinaire avant d\'administrer un médicament. Votre jugement clinique prime en tout temps.')}
           </div>
         )}
 
         {/* INFOS MÉDICAMENT (l'indication d'une fiche exotique est sa posologie, déjà affichée) */}
         {!exotique && (
           <SectionCollapsible
-            titre="Indication"
+            titre={t('Indication')}
             icone="ti-stethoscope"
             contenu={medicament.indication}
           />
         )}
         <SectionCollapsible
-          titre="Interactions médicamenteuses"
+          titre={t('Interactions médicamenteuses')}
           icone="ti-alert-circle"
           contenu={medicament.interactions}
         />
         <SectionCollapsible
-          titre="Effets secondaires"
+          titre={t('Effets secondaires')}
           icone="ti-heart-rate-monitor"
           contenu={medicament.effets_secondaires}
         />
         <SectionCollapsible
-          titre="Contre indications et précautions"
+          titre={t('Contre-indications et précautions')}
           icone="ti-ban"
           contenu={medicament.contre_indications}
         />
         <SectionCollapsible
-          titre="Notes"
+          titre={t('Notes')}
           icone="ti-notes"
           contenu={medicament.notes}
         />

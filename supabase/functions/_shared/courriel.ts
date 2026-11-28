@@ -1,5 +1,6 @@
 /* Gabarit commun des courriels Adjuvet (Resend).
    Importé par stripe-webhook et transferer-propriete. */
+import type { Langue } from './langue.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || ''
 const FROM = 'Adjuvet <noreply@adjuvet.app>'
@@ -20,6 +21,8 @@ export interface ContenuCourriel {
   boutonTexte: string
   boutonUrl: string
   noteHtml: string
+  // Langue du courriel (attribut lang, pied de page) ; français par défaut.
+  langue?: Langue
 }
 
 /* Même gabarit que les quatre autres courriels : titre blanc,
@@ -28,7 +31,7 @@ export interface ContenuCourriel {
    coins à 24 px, pied de page à 5,32:1. */
 export function gabaritCourriel(p: ContenuCourriel): string {
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" lang="fr">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="${p.langue || 'fr'}">
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -93,7 +96,7 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;}
       </tr>
       <tr>
         <td align="center" style="padding:20px 16px 0;">
-          <p class="pied" style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#5A6070;">Adjuvet, par Vetlab Studio</p>
+          <p class="pied" style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#5A6070;">${p.langue === 'en' ? 'Adjuvet, by Vetlab Studio' : 'Adjuvet, par Vetlab Studio'}</p>
           <p class="pied" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#5A6070;"><a class="pied" href="https://adjuvet.app" style="color:#5A6070;text-decoration:underline;">adjuvet.app</a></p>
         </td>
       </tr>

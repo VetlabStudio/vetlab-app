@@ -1,6 +1,7 @@
 import Stripe from 'npm:stripe@14'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { synchroniserCourrielStripe } from '../_shared/stripeCourriel.ts'
+import { langueDe, localeStripe, localesClientStripe } from '../_shared/langue.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!)
 // Retour sur la page d'où le portail est ouvert. Adresse par défaut si APP_URL manque.
@@ -44,9 +45,14 @@ Deno.serve(async (req) => {
         .catch((erreur) => console.error('Synchronisation du courriel Stripe :', erreur))
     }
 
+    // Portail et futurs reçus Stripe dans la langue de l'app.
+    const langue = await langueDe(supabase, user.id)
+    await stripe.customers.update(profile.stripe_customer_id, { preferred_locales: localesClientStripe(langue) })
+      .catch((erreur) => console.error('Langue du client Stripe :', erreur))
     const session = await stripe.billingPortal.sessions.create({
       customer: profile.stripe_customer_id,
       return_url: RETURN_URL,
+      locale: localeStripe(langue),
     })
 
     return new Response(JSON.stringify({ url: session.url }), {

@@ -275,4 +275,6 @@ export default {
   "{n} anormaux": "{n} abnormal",
   "{n} système avec anomalie": "{n} body system with abnormalities",
   "{n} systèmes avec anomalie": "{n} body systems with abnormalities",
+  "Charte dentaire, chien": "Dental Chart, Dog",
+  "Charte dentaire, chat": "Dental Chart, Cat",
 }

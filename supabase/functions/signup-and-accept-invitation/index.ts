@@ -39,7 +39,8 @@ function invitationExpiree(creeLe: string | null): boolean {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
-  const { token, email, password, nom } = await req.json()
+  const { token, email, password, nom, langue } = await req.json()
+  const langueCompte = langue === 'en' ? 'en' : 'fr'
   if (!token || !email || !password) return json({ error: 'invalide' }, 400)
   if (!motDePasseValide(password)) return json({ error: 'mot_de_passe_faible' })
 
@@ -90,7 +91,7 @@ Deno.serve(async (req) => {
     email,
     password,
     email_confirm: true,
-    user_metadata: { nom: nom?.trim() || '' },
+    user_metadata: { nom: nom?.trim() || '', langue: langueCompte },
   })
 
   if (createError) {

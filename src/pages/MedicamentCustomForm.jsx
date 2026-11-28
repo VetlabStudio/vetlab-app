@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { traduireErreur } from '../lib/messagesErreur'
 import { TitreContext } from '../context/NavigationContext'
 import { estExotiqueSeulement } from '../lib/especesExotiques'
+import { t, chiffres } from '../lib/i18n'
+import { ESPECES_CONFIG } from '../data/especes'
 
 const VOIES = [
   'Intraveineux (IV)',
@@ -74,7 +76,7 @@ export default function MedicamentCustomForm() {
 
       if (custom) {
         setCustomId(custom.id)
-        setTitreCustom(`Personnaliser — ${custom.nom}`)
+        setTitreCustom(t('Personnaliser · {nom}', { nom: custom.nom }))
         setForm({
           ...custom,
           type_dose: custom.dose_max ? 'min_max' : 'fixe',
@@ -93,7 +95,7 @@ export default function MedicamentCustomForm() {
           .single()
 
         if (base) {
-          setTitreCustom(`Personnaliser — ${base.nom}`)
+          setTitreCustom(t('Personnaliser · {nom}', { nom: base.nom }))
           setForm({
             ...base,
             type_dose: base.dose_max ? 'min_max' : 'fixe',
@@ -136,11 +138,11 @@ export default function MedicamentCustomForm() {
 
   async function sauvegarder() {
     setErreur('')
-    if (!form.nom?.trim()) return setErreur('Le nom est requis.')
+    if (!form.nom?.trim()) return setErreur(t('Le nom est requis.'))
     // Exotiques : une posologie sans dose par kg (bain, gouttes, par animal) est permise.
     const posologieSeule = estExotiqueSeulement(form.especes) && !form.dose_min
-    if (!form.dose_min && !posologieSeule) return setErreur('La dose est requise.')
-    if (!form.concentration && !posologieSeule) return setErreur('La concentration est requise.')
+    if (!form.dose_min && !posologieSeule) return setErreur(t('La dose est requise.'))
+    if (!form.concentration && !posologieSeule) return setErreur(t('La concentration est requise.'))
 
     setSauvegarde(true)
     const { data: { user } } = await supabase.auth.getUser()
@@ -202,8 +204,8 @@ export default function MedicamentCustomForm() {
   .replace(/[^a-z0-9-]/g, '')}`)
   }
 
-  if (idValide && loading) return <div className="admin-loading">Chargement...</div>
-  if (!form)   return <div className="admin-vide">Médicament introuvable</div>
+  if (idValide && loading) return <div className="admin-loading">{t('Chargement...')}</div>
+  if (!form)   return <div className="admin-vide">{t('Médicament introuvable')}</div>
 
   return (
     <div className="admin-page">
@@ -211,13 +213,13 @@ export default function MedicamentCustomForm() {
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 0 }}>
           <button className="btn-enregistrer-header" onClick={sauvegarder} disabled={sauvegarde}>
-            {sauvegarde ? '...' : 'Enregistrer'}
+            {sauvegarde ? '...' : t('Enregistrer')}
           </button>
         </div>
 
         {/* NOM */}
         <div className="form-groupe">
-          <label className="form-label">Nom</label>
+          <label className="form-label">{t('Nom')}</label>
           <input
             className="form-input"
             value={form.nom}
@@ -227,7 +229,7 @@ export default function MedicamentCustomForm() {
 
         {/* INDICATION */}
         <div className="form-groupe">
-          <label className="form-label">Indication</label>
+          <label className="form-label">{t('Indication')}</label>
           <input
             className="form-input"
             value={form.indication || ''}
@@ -237,44 +239,44 @@ export default function MedicamentCustomForm() {
 
         {/* ESPÈCES */}
         <div className="form-groupe">
-          <label className="form-label">Espèce(s)</label>
+          <label className="form-label">{t('Espèce(s)')}</label>
           <div className="espece-choisir">
             <span className="espece-choisie-texte">
               {form.especes.length
-                ? form.especes.map(e => e.charAt(0).toUpperCase() + e.slice(1)).join(', ')
-                : 'Aucune espèce choisie'}
+                ? form.especes.map(e => ESPECES_CONFIG[e]?.label || e).join(', ')
+                : t('Aucune espèce choisie')}
             </span>
             <button type="button" className="btn-choisir-espece" onClick={() => setPopupEspece(true)}>
-              Choisir
+              {t('Choisir')}
             </button>
           </div>
         </div>
 
         {/* TYPE DE DOSE */}
         <div className="form-groupe">
-          <label className="form-label">Dosage</label>
+          <label className="form-label">{t('Dosage')}</label>
           <div className="toggle-groupe">
-            <button type="button" className={`toggle-btn ${form.type_dose === 'fixe' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'fixe')}>Dose fixe</button>
-            <button type="button" className={`toggle-btn ${form.type_dose === 'min_max' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'min_max')}>Dose min/max</button>
+            <button type="button" className={`toggle-btn ${form.type_dose === 'fixe' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'fixe')}>{t('Dose fixe')}</button>
+            <button type="button" className={`toggle-btn ${form.type_dose === 'min_max' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'min_max')}>{t('Dose min/max')}</button>
           </div>
           {form.type_dose === 'fixe' ? (
             <div className="input-avec-unite">
               <input className="form-input" type="text" inputMode="decimal" value={form.dose_min} onChange={e => handleChange('dose_min', e.target.value)} />
               <select className="form-select-unite" value={form.unite_dose} onChange={e => handleChange('unite_dose', e.target.value)}>
-                {UNITES_DOSE.map(u => <option key={u}>{u}</option>)}
+                {UNITES_DOSE.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
               </select>
             </div>
           ) : (
             <div className="input-min-max">
               <div className="input-avec-unite">
-                <input className="form-input" placeholder="Min" type="text" inputMode="decimal" value={form.dose_min} onChange={e => handleChange('dose_min', e.target.value)} />
+                <input className="form-input" placeholder={t('Min')} type="text" inputMode="decimal" value={form.dose_min} onChange={e => handleChange('dose_min', e.target.value)} />
                 <select className="form-select-unite" value={form.unite_dose} onChange={e => handleChange('unite_dose', e.target.value)}>
-                  {UNITES_DOSE.map(u => <option key={u}>{u}</option>)}
+                  {UNITES_DOSE.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
                 </select>
               </div>
               <div className="input-avec-unite">
-                <input className="form-input" placeholder="Max" type="text" inputMode="decimal" value={form.dose_max || ''} onChange={e => handleChange('dose_max', e.target.value)} />
-                <span className="unite-fixe">{form.unite_dose}</span>
+                <input className="form-input" placeholder={t('Max')} type="text" inputMode="decimal" value={form.dose_max || ''} onChange={e => handleChange('dose_max', e.target.value)} />
+                <span className="unite-fixe">{chiffres(form.unite_dose)}</span>
               </div>
             </div>
           )}
@@ -282,22 +284,22 @@ export default function MedicamentCustomForm() {
 
         {/* CONCENTRATION */}
         <div className="form-groupe">
-          <label className="form-label">Concentration</label>
+          <label className="form-label">{t('Concentration')}</label>
           <div className="input-avec-unite">
             <input className="form-input" type="text" inputMode="decimal" value={form.concentration} onChange={e => handleChange('concentration', e.target.value)} />
             <select className="form-select-unite" value={form.unite_concentration} onChange={e => handleChange('unite_concentration', e.target.value)}>
-              {UNITES_CONC.map(u => <option key={u}>{u}</option>)}
+              {UNITES_CONC.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
             </select>
           </div>
         </div>
 
         {/* VOIES */}
         <div className="form-groupe">
-          <label className="form-label">Voies d'administration</label>
+          <label className="form-label">{t('Voies d\'administration')}</label>
           <div className="voies-liste">
             {VOIES.map(voie => (
               <label key={voie} className="voie-item">
-                <span>{voie}</span>
+                <span>{t(voie)}</span>
                 <input type="checkbox" checked={form.voies_admin.includes(voie)} onChange={() => toggleVoie(voie)} />
               </label>
             ))}
@@ -306,37 +308,37 @@ export default function MedicamentCustomForm() {
 
         {/* INTERACTIONS */}
         <div className="form-groupe">
-          <label className="form-label">Interactions médicamenteuses</label>
+          <label className="form-label">{t('Interactions médicamenteuses')}</label>
           <textarea className="form-textarea" value={form.interactions || ''} onChange={e => handleChange('interactions', e.target.value)} rows={4} />
         </div>
 
         {/* EFFETS SECONDAIRES */}
         <div className="form-groupe">
-          <label className="form-label">Effets secondaires</label>
+          <label className="form-label">{t('Effets secondaires')}</label>
           <textarea className="form-textarea" value={form.effets_secondaires || ''} onChange={e => handleChange('effets_secondaires', e.target.value)} rows={4} />
         </div>
 
         {/* CONTRE INDICATIONS */}
         <div className="form-groupe">
-          <label className="form-label">Contre indications et précautions</label>
+          <label className="form-label">{t('Contre-indications et précautions')}</label>
           <textarea className="form-textarea" value={form.contre_indications || ''} onChange={e => handleChange('contre_indications', e.target.value)} rows={4} />
         </div>
 
         {/* NOTES */}
         <div className="form-groupe">
-          <label className="form-label">Notes</label>
+          <label className="form-label">{t('Notes')}</label>
           <textarea className="form-textarea" value={form.notes || ''} onChange={e => handleChange('notes', e.target.value)} rows={4} />
         </div>
 
         {erreur && <div className="form-erreur">{erreur}</div>}
 
         <button className="btn-sauvegarder" onClick={sauvegarder} disabled={sauvegarde}>
-          {sauvegarde ? 'Sauvegarde...' : 'Enregistrer'}
+          {sauvegarde ? t('Sauvegarde...') : t('Enregistrer')}
         </button>
 
         {customId && (
   <button className="btn-supprimer-medicament" onClick={() => setShowConfirmSupprimer(true)}>
-    {form.medicament_id ? 'Réinitialiser aux valeurs de base' : 'Supprimer ce médicament'}
+    {form.medicament_id ? t('Réinitialiser aux valeurs de base') : t('Supprimer ce médicament')}
   </button>
 )}
 
@@ -347,7 +349,7 @@ export default function MedicamentCustomForm() {
         <div className="popup-overlay" onClick={() => setPopupEspece(false)}>
           <div className="popup-card" onClick={e => e.stopPropagation()}>
             <div className="popup-header">
-              <span>Choisir une ou plusieurs espèce(s)</span>
+              <span>{t('Choisir une ou plusieurs espèce(s)')}</span>
               <button className="popup-close" onClick={() => setPopupEspece(false)}>✕</button>
             </div>
             <div className="popup-especes">
@@ -376,14 +378,14 @@ export default function MedicamentCustomForm() {
   <label key={esp.id} className="popup-espece-item">
     <input type="checkbox" checked={form.especes.includes(esp.id)} onChange={() => toggleEspece(esp.id)} />
     {esp.icone
-      ? <img src={esp.icone} alt={esp.label} className="espece-icone-popup" style={esp.ratio ? { width: 28 * esp.ratio } : undefined} />
+      ? <img src={esp.icone} alt={t(esp.label)} className="espece-icone-popup" style={esp.ratio ? { width: 28 * esp.ratio } : undefined} />
       : <div className="espece-icone-popup espece-icone-placeholder"></div>
     }
-    <span>{esp.label}</span>
+    <span>{t(esp.label)}</span>
   </label>
 ))}
             </div>
-            <button className="btn-sauvegarder" onClick={() => setPopupEspece(false)}>Confirmer</button>
+            <button className="btn-sauvegarder" onClick={() => setPopupEspece(false)}>{t('Confirmer')}</button>
           </div>
         </div>
       )}
@@ -391,23 +393,23 @@ export default function MedicamentCustomForm() {
   <div className="popup-overlay" onClick={() => setShowConfirmSupprimer(false)}>
     <div className="popup-card" onClick={e => e.stopPropagation()}>
       <div className="popup-header">
-        <span>{form.medicament_id ? 'Réinitialiser' : 'Supprimer le médicament'}</span>
+        <span>{form.medicament_id ? t('Réinitialiser') : t('Supprimer le médicament')}</span>
         <button className="popup-close" onClick={() => setShowConfirmSupprimer(false)}>✕</button>
       </div>
       <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
         <i className="ti ti-trash" style={{ fontSize: 40, color: 'var(--accent-red)', marginBottom: 12, display: 'block' }}></i>
         <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
           {form.medicament_id
-            ? 'Réinitialiser aux valeurs de base ? Vos modifications seront perdues.'
-            : `Supprimer ${form.nom} ? Cette action est irréversible.`}
+            ? t('Réinitialiser aux valeurs de base ? Vos modifications seront perdues.')
+            : t('Supprimer {nom} ? Cette action est irréversible.', { nom: form.nom })}
         </p>
       </div>
       <div className="popup-actions-centrees">
         <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => setShowConfirmSupprimer(false)}>
-          Annuler
+          {t('Annuler')}
         </button>
         <button className="btn-supprimer-medicament" style={{ flex: 1 }} onClick={reinitialiser}>
-          {form.medicament_id ? 'Réinitialiser' : 'Supprimer'}
+          {form.medicament_id ? t('Réinitialiser') : t('Supprimer')}
         </button>
       </div>
     </div>

@@ -218,8 +218,15 @@ Deno.serve(async (req) => {
         ? `Votre signalement sur « ${s.page_nom} » a été corrigé. Merci !`
         : `Votre signalement sur « ${s.page_nom} » a été examiné : aucune correction n'a été nécessaire.`)
         + (reponse ? ` Message de l'équipe Adjuvet : ${reponse}` : '')
+      const donnees = {
+        modele: decision === 'corrige'
+          ? 'Votre signalement sur « {page} » a été corrigé. Merci !'
+          : "Votre signalement sur « {page} » a été examiné : aucune correction n'a été nécessaire.",
+        page: s.page_nom || '',
+        ...(reponse ? { reponse } : {}),
+      }
       const { error: erreurNotif } = await supabase.from('notifications').insert({
-        user_id: s.user_id, type: 'signalement', message, reference_type: null, reference_id: null, lu: false,
+        user_id: s.user_id, type: 'signalement', message, donnees, reference_type: null, reference_id: null, lu: false,
       })
       // Non bloquant : le signalement est traité, l'app dit seulement que l'avis n'est pas parti.
       if (erreurNotif) console.error('signalements: notification impossible', erreurNotif)
