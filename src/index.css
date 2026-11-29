@@ -14888,6 +14888,12 @@ button.perso-etape-num { cursor: pointer; }
   background: #F6F4FB;
 }
 
+/* L'espace réservé sous le contenu (pour la barre du bas) prend aussi le
+   fond lavande, sinon une bande blanche apparaît en bas du babillard. */
+.contenu-principal:has(.eq-page) {
+  background: #F6F4FB;
+}
+
 .eq-hero {
   position: relative;
   overflow: hidden;
