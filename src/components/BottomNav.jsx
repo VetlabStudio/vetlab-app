@@ -10,7 +10,7 @@ import { t, tn } from '../lib/i18n'
    son nom pour les lecteurs d'écran (aria-label) et en info-bulle. */
 const ACCUEIL      = { id: 'accueil',      label: t('Accueil'),          svg: '/icone-accueil-nav.svg', route: '/accueil' }
 const CALCULATEURS = { id: 'calculateurs', label: t('Calcul rapide'),    svg: '/icone-calc-nav.svg',    route: '/calculateurs' }
-const FAVORIS      = { id: 'favoris',      label: t('Médicaments favoris'), svg: '/icone-favoris-nav.svg', route: '/drogues/mes-drogues' }
+const FAVORIS      = { id: 'favoris',      label: t('Favoris'),          svg: '/icone-favoris-nav.svg', route: '/favoris' }
 const NOTES        = { id: 'notes',        label: t('Notes'),            svg: '/icone-crayon-nav.svg',  route: '/notes' }
 const EQUIPE       = { id: 'equipe',       label: t('Équipe'),           svg: '/icone-equipe-nav.svg',  route: '/equipe' }
 
@@ -35,7 +35,7 @@ export default function BottomNav() {
   function estActif(route) {
     if (route === '/accueil') return location.pathname === '/accueil'
     if (route === '/calculateurs') return location.pathname === '/calculateurs'
-    if (route === '/drogues/mes-drogues') return location.pathname === '/drogues/mes-drogues'
+    if (route === '/favoris') return location.pathname === '/favoris'
     if (route === '/notes') return location.pathname.startsWith('/notes')
     if (route === '/equipe') return location.pathname.startsWith('/equipe')
     return false

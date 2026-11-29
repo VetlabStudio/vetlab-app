@@ -55,6 +55,7 @@ const titres = {
   '/labo/2e0222f2-5733-4d01-bc99-8c380bec5abe': 'Parasitologie',
   '/labo/parasitologie/oeufs': 'Œufs de parasites',
   '/labo/parasitologie/hotes': 'Hôtes et espèces touchées',
+  '/labo/parasitologie/externes': 'Parasites externes',
   '/labo/4efe71ce-bfa9-4ea9-a8af-ecbd6dc97320': 'Biochimie',
   '/labo/biochimie/tubes': 'Choix du tube',
   '/labo/biochimie/valeurs': 'Valeurs normales',
@@ -86,7 +87,7 @@ const titres = {
   '/chirurgie/ecg/interpretation': 'Interprétation',
   '/chirurgie/ecg/anomalies': 'Anomalies courantes',
   '/chirurgie/ecg/conduction': 'Conduction cardiaque',
-  '/soins-generaux/examen-physique': 'Démarrer un examen',
+  '/soins-generaux/examen-physique': 'Examen physique',
   '/soins-generaux/dentisterie': 'Dentisterie',
   '/soins-generaux/dentisterie/charte-chien': 'Charte dentaire - Chien',
   '/soins-generaux/dentisterie/charte-chat': 'Charte dentaire - Chat',
@@ -102,8 +103,18 @@ const titres = {
   '/equipe/gestion': 'Gestion de l\'équipe',
   '/equipe/transfert': 'Transfert de propriété',
   '/menu': 'Plus',
+  '/favoris': 'Favoris',
+  '/recherche': 'Rechercher',
   '/soins-generaux/glasgow': 'Score de Glasgow modifié (MCGS)',
 }
+
+// Titre de ce chemin exact seulement (registre des favoris et recherche).
+export function titreExact(chemin) {
+  return titres[chemin] ? t(titres[chemin]) : null
+}
+
+// Tous les chemins qui ont un titre.
+export const cheminsTitres = () => Object.keys(titres)
 
 // Le titre exact du chemin, sinon celui du plus long préfixe connu.
 export function titrePage(chemin) {

@@ -2,6 +2,9 @@ import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import BadgePro from '../components/BadgePro'
+import IconeElement from '../components/IconeElement'
+import { OUTILS, SECTIONS } from '../data/registre'
+import { useFavoris } from '../lib/favoris'
 import PopupPro from '../components/PopupPro'
 import ModalInstallation from '../components/ModalInstallation'
 import { useProfil } from '../context/ProfilContext'
@@ -67,9 +70,9 @@ function ClocheMiniAccueil() {
       <i className="ti ti-bell" aria-hidden="true"></i>
       {total > 0 && (
         <span style={{
-          position: 'absolute', top: 2, right: 2, background: 'var(--accent-red)',
-          color: '#fff', borderRadius: '50%', width: 14, height: 14,
-          fontSize: 9, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          position: 'absolute', top: -3, right: -3, background: 'var(--accent-red)',
+          color: '#fff', borderRadius: '50%', width: 18, height: 18,
+          fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
           {total > 9 ? '9+' : total}
         </span>
@@ -78,30 +81,10 @@ function ClocheMiniAccueil() {
   )
 }
 
-const CALCULATEURS = [
-  { id: 'fluido',      label: t('Fluido'),           icone: '/icone-fluido.svg',      route: '/calculateurs/fluido' },
-  { id: 'cri',         label: t('CRI'),                 icone: '/icone-cri.svg',         route: '/calculateurs/cri' },
-  { id: 'conversion',  label: t('Conversion'),          icone: '/icone-conversion.svg',  route: '/calculateurs/conversion' },
-  { id: 'dilution',    label: t('Dilution\nC1V1-C2V2'), icone: '/icone-dilution.svg',    route: '/calculateurs/dilution',   pro: true },
-  { id: 'rcr',         label: t('RCR\nUrgence'),        icone: '/icone-ecg.svg',         route: '/calculateurs/rcr' },
-  { id: 'mise-bas',    label: t('Date de\nmise bas'),   icone: '/icone-calendrier.svg',  route: '/calculateurs/mise-bas',   pro: true },
-  { id: 'besoin',      label: t('Besoin\nénergétique'), icone: '/icone-energie.svg',     route: '/calculateurs/besoin',     pro: true },
-  { id: 'transfusion', label: t('Transfusion\nsanguine'), icone: '/icone-sang.svg',      route: '/calculateurs/transfusion', pro: true },
-  { id: 'toxicite',    label: t('Toxicité\nchocolat'),  icone: '/icone-chocolat.svg',    route: '/calculateurs/toxicite',   pro: true },
-  { id: 'tempo',       label: t('Tap BPM'),             icone: '/icone-tap.svg',         route: '/calculateurs/tempo',      pro: true },
-  { id: 'douleur-aigue', label: t('Évaluation de la\ndouleur aiguë'), icone: '/icone-douleur.svg', route: '/calculateurs/douleur-aigue' },
-  { id: 'monitoring',    label: t('Monitoring\nanesthésique'),  icone: '/icone-monitoring.svg',          route: '/chirurgie/monitoring', pro: true },
-]
-
-
-const REFERENCES = [
-  { id: 'pharmacologie', label: t('Pharmacologie'), icone: '/icone-pharmaco.svg', route: '/drogues' },
-  { id: 'exotiques', label: t('Exotiques'), icone: '/icone-lapin.svg', route: '/exotiques' },
-  { id: 'laboratoire', label: t('Laboratoire'), icone: '/icone-laboratoire.svg', route: '/labo' },
-  { id: 'chirurgie', label: t('Chirurgie'), icone: '/icone-chirurgie-ref.svg', route: '/chirurgie' },
-  { id: 'soins-generaux', label: t('Soins\ngénéraux'), icone: '/icone-soins-generaux.svg', route: '/soins-generaux' },
-  { id: 'toxicologie', label: t('Toxicologie'), icone: '/toxico.svg', route: '/drogues/toxicologie', pro: true },
-]
+/* L'accueil montre les outils, protocoles et références épinglés (8 au
+   plus) ; les médicaments épinglés sont seulement dans l'onglet Favoris. */
+const MAX_FAVORIS_ACCUEIL = 8
+const RANG_TYPES = { outil: 0, protocole: 1, reference: 2 }
 
 export default function Accueil() {
   const navigate = useNavigate()
@@ -110,6 +93,16 @@ export default function Accueil() {
   const [nomClinique, setNomClinique] = useState('')
   const [showProMsg, setShowProMsg] = useState(false)
   const { estEquipe, teamId, estPro } = useProfil()
+  const { elements } = useFavoris()
+  // Même ordre que les sections de l'onglet Favoris : outils, protocoles, références.
+  const favoris = elements
+    .filter(f => f.type !== 'medicament')
+    .sort((a, b) => RANG_TYPES[a.type] - RANG_TYPES[b.type])
+
+  function ouvrir(element) {
+    if (element.pro && !estPro) setShowProMsg(true)
+    else navigate(element.route)
+  }
 
   useEffect(() => {
     async function chargerProfil() {
@@ -145,24 +138,51 @@ export default function Accueil() {
             <p style={{ fontSize: 14, color: 'var(--text-hint)', margin: 0 }}>{t('Bonjour')}</p>
             <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{prenom || t('Bienvenue')}</h1>
              {estEquipe && nomClinique && (
-              <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: 1, margin: '0 0 2px 0' }}>{nomClinique}</p>
+              <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: 1, margin: '0 0 2px 0' }}>{nomClinique}</p>
             )}
           </div>
         </div>
         <ClocheMiniAccueil />
       </div>
 
-      {/* SECTION CALCULATEURS */}
-      <section className="accueil-v2-section">
-        {/* BOUTON PRÉCONSULTATION */}
-        <button className="accueil-v2-preconsult-btn" onClick={() => estPro ? navigate('/soins-generaux/examen-physique') : setShowProMsg(true)}>
-          <span>{t('Démarrer un examen')}</span>
-          <BadgePro enLigne />
-        </button>
+      {/* RECHERCHE */}
+      <button type="button" className="acc-recherche" onClick={() => navigate('/recherche')}>
+        <i className="ti ti-search" aria-hidden="true"></i>
+        <span>{t('Rechercher un outil ou un médicament')}</span>
+      </button>
 
-        <h2 className="accueil-v2-titre-section">{t('Boîte à outils')}</h2>
+      {/* FAVORIS */}
+      <section className="accueil-v2-section">
+        <div className="acc-section-entete">
+          <h2 className="accueil-v2-titre-section">{t('Outils et pages en favoris')}</h2>
+          {favoris.length > 0 && (
+            <button type="button" className="acc-lien" onClick={() => navigate('/favoris')}>{t('Modifier')}</button>
+          )}
+        </div>
+        <div className="acc-favoris">
+          {favoris.slice(0, MAX_FAVORIS_ACCUEIL).map(f => (
+            <button key={f.cle} type="button" className="acc-favori" onClick={() => ouvrir(f)}>
+              <IconeElement element={f} taille="tuile" />
+              <span className="acc-favori-label">{f.titre}</span>
+            </button>
+          ))}
+          {favoris.length < MAX_FAVORIS_ACCUEIL && (
+            <button type="button" className="acc-favori acc-favori--ajouter" onClick={() => navigate('/recherche')}>
+              <i className="ti ti-plus" aria-hidden="true"></i>
+              <span className="acc-favori-label">{t('Ajouter')}</span>
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* BOÎTE À OUTILS */}
+      <section className="accueil-v2-section">
+        <div className="acc-section-entete">
+          <h2 className="accueil-v2-titre-section">{t('Boîte à outils')}</h2>
+          <span className="acc-compte">{tn(OUTILS.length, '{n} outil', '{n} outils')}</span>
+        </div>
         <div className="accueil-v2-calc-grid">
-        {CALCULATEURS.map(c => (
+          {OUTILS.map(c => (
             <button
               key={c.id}
               className="accueil-v2-calc-tuile"
@@ -177,19 +197,19 @@ export default function Accueil() {
         </div>
       </section>
 
-      {/* SECTION RÉFÉRENCES */}
+      {/* RÉFÉRENCES */}
       <section className="accueil-v2-section">
         <h2 className="accueil-v2-titre-section">{t('Références')}</h2>
-        <div className="accueil-v2-calc-grid accueil-v2-calc-grid--2col">
-          {REFERENCES.map(r => (
+        <div className="acc-references">
+          {SECTIONS.map(r => (
             <button
               key={r.id}
-              className="accueil-v2-calc-tuile"
+              type="button"
+              className="acc-reference"
               onClick={() => r.pro && !estPro ? setShowProMsg(true) : navigate(r.route)}
-              style={{ position: 'relative' }}
             >
-              <img src={r.icone} alt="" className="accueil-v2-calc-icone accueil-v2-calc-icone--ref" />
-              <span className="accueil-v2-calc-label">{r.label}</span>
+              <span className="acc-reference-icone"><img src={r.icone} alt="" /></span>
+              <span className="acc-reference-label">{r.label}</span>
               {r.pro && <BadgePro />}
             </button>
           ))}

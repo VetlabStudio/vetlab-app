@@ -65,6 +65,8 @@ const SoinsGenerauxDentisterieTermesDirectionnels = lazy(() => import('./pages/S
 const AbreviationsCourantes = lazy(() => import('./pages/AbreviationsCourantes'))
 const TermesDirectionnels = lazy(() => import('./pages/TermesDirectionnels'))
 const MesDrogues = lazy(() => import('./pages/MesDrogues'))
+const Recherche = lazy(() => import('./pages/Recherche'))
+const Favoris = lazy(() => import('./pages/Favoris'))
 const LaboAccueil = lazy(() => import('./pages/LaboAccueil'))
 const LaboProtocoles = lazy(() => import('./pages/LaboProtocoles'))
 const LaboProtocoleDetail = lazy(() => import('./pages/LaboProtocoleDetail'))
@@ -355,6 +357,8 @@ export default function App() {
 
         {/* ACCUEIL */}
         <Route path="/accueil" element={<RouteProtegee session={session}><Accueil /></RouteProtegee>} />
+        <Route path="/recherche" element={<RouteProtegee session={session}><Recherche /></RouteProtegee>} />
+        <Route path="/favoris" element={<RouteProtegee session={session}><Favoris /></RouteProtegee>} />
         <Route path="/notes" element={<RouteProtegee session={session}><RequiertInternet><Notes /></RequiertInternet></RouteProtegee>} />
         <Route path="/notes/:id" element={<RouteProtegee session={session}><RequiertInternet><NoteDetail /></RequiertInternet></RouteProtegee>} />
         <Route path="/equipe" element={<RouteProtegee session={session}><RequiertInternet><Equipe /></RequiertInternet></RouteProtegee>} />

@@ -7,6 +7,7 @@ import { useProfil } from '../context/ProfilContext'
 import BadgePro from '../components/BadgePro'
 import { t } from '../lib/i18n'
 import { ESPECES_CONFIG } from '../data/especes'
+import { invaliderFavoris } from '../lib/favoris'
 
 export default function MesDrogues() {
   const navigate = useNavigate()
@@ -74,6 +75,7 @@ export default function MesDrogues() {
       .eq('user_id', user.id)
       .eq(m?.estCustom ? 'custom_medicament_id' : 'medicament_id', medicamentId)
     setFavoris(prev => prev.filter(m => m.id !== medicamentId))
+    invaliderFavoris()
   }
 
   // Espèces disponibles dans les favoris

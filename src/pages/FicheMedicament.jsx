@@ -127,7 +127,6 @@ export default function FicheMedicament() {
 
   const [medicament, setMedicament] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [estFavori, setEstFavori] = useState(false)
   const [estMedCustom, setEstMedCustom] = useState(false)
 const { setTitreCustom } = useContext(TitreContext)
   // Calculateur
@@ -160,13 +159,12 @@ const { setTitreCustom } = useContext(TitreContext)
       try {
         const { data: { user } } = await supabase.auth.getUser()
 
-        const [{ data: medBase }, { data: medCustomParId }, { data: medCustomDirect }, { data: favData }] = await Promise.all([
+        const [{ data: medBase }, { data: medCustomParId }, { data: medCustomDirect }] = await Promise.all([
           supabase.from('medicaments').select('*').eq('id', id).maybeSingle(),
           supabase.from('medicaments_custom').select('*').eq('user_id', user.id).eq('medicament_id', id).maybeSingle(),
           // Sans filtre sur l'auteur : un médicament de clinique créé par un admin
           // doit s'ouvrir pour toute l'équipe (les règles d'accès limitent déjà la lecture).
           supabase.from('medicaments_custom').select('*').eq('id', id).maybeSingle(),
-          supabase.from('favoris').select('id').eq('user_id', user.id).or(`medicament_id.eq.${id},custom_medicament_id.eq.${id}`).limit(1),
         ])
         if (!actif) return
 
@@ -181,7 +179,6 @@ const { setTitreCustom } = useContext(TitreContext)
           setPosologie(med.dose_min?.toString() || '')
           setConcentration(med.concentration?.toString() || '')
         }
-        setEstFavori(!!(favData && favData.length > 0))
         setEstMedCustom(!!medCustomDirect)
       } catch (err) {
         console.error('Erreur:', err)
@@ -326,22 +323,6 @@ useEffect(() => {
     } }
   }, [poidsSaisi, unitePoids, posologie, posoValide, concSaisie, teneurSaisie, uniteTeneur, enComprimes, medicament, uniteBase, uniteConc, uniteConvertible, uniteChoisie])
 
-  async function toggleFavori() {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (estFavori) {
-      await supabase.from('favoris').delete()
-        .eq('user_id', user.id)
-        .eq(estMedCustom ? 'custom_medicament_id' : 'medicament_id', id)
-      setEstFavori(false)
-    } else {
-      await supabase.from('favoris').insert({
-        user_id: user.id,
-        ...(estMedCustom ? { custom_medicament_id: id } : { medicament_id: id }),
-      })
-      setEstFavori(true)
-    }
-  }
-
   const plageTexte = medicament?.dose_min && medicament?.dose_max
     ? t('Recommandé : {min} à {max} {unite}', { min: versChoisie(medicament.dose_min), max: versChoisie(medicament.dose_max), unite: chiffres(uniteChoisie) })
     : medicament?.dose_min
@@ -356,12 +337,6 @@ useEffect(() => {
 
       {/* TITRE + FAVORI + ESPÈCE */}
       <div className="fiche-top">
-        <button
-          className={`favori-btn-fiche ${estFavori ? 'actif' : ''}`}
-          onClick={() => estPro ? toggleFavori() : setShowProMsg(true)}
-        >
-          {estFavori ? '★' : '☆'}
-        </button>
 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
            <IconesEspeces especes={medicament.especes} taille={40} />
      <span className="fiche-espece-label">

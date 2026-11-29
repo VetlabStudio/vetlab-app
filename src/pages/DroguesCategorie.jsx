@@ -9,6 +9,7 @@ import { estExotiqueSeulement, NOMS_EXOTIQUES } from '../lib/especesExotiques'
 import BadgePro from '../components/BadgePro'
 import { t, enAnglais } from '../lib/i18n'
 import { ESPECES_CONFIG } from '../data/especes'
+import { invaliderFavoris } from '../lib/favoris'
 
 /* Supabase renvoie au plus 1 000 lignes par requête : en mode espèce, on
    lit tout le catalogue par pages, puis on garde les fiches de l'espèce. */
@@ -123,6 +124,7 @@ export default function DroguesCategorie({ categorie, espece }) {
       next.delete(medicamentId)
       return next
     })
+    invaliderFavoris()
   } else {
     await supabase.from('favoris').insert({
       user_id: user.id,
@@ -131,6 +133,7 @@ export default function DroguesCategorie({ categorie, espece }) {
         : { medicament_id: medicamentId }),
     })
     setFavorisIds(prev => new Set([...prev, medicamentId]))
+    invaliderFavoris()
   }
 
     setMedicaments(prev => [...prev].sort((a, b) => {

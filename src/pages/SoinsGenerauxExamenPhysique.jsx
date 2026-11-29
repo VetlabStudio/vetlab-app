@@ -325,7 +325,7 @@ export default function SoinsGenerauxExamenPhysique() {
   const premierRendu = useRef(true)
 
   useEffect(() => {
-    setTitreCustom(vue === 'formulaire' ? (currentId ? t("Modifier l'examen") : t('Nouvel examen')) : t('Démarrer un examen'))
+    setTitreCustom(vue === 'formulaire' ? (currentId ? t("Modifier l'examen") : t('Nouvel examen')) : t('Examen physique'))
     return () => setTitreCustom('')
   }, [vue, currentId, setTitreCustom])
 

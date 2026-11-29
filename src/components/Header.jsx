@@ -1,8 +1,11 @@
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useContext } from 'react'
+import { useContext, useEffect } from 'react'
 import { TitreContext, NavGuardContext } from '../context/NavigationContext'
 import { titrePage } from '../lib/titresPages'
 import { t } from '../lib/i18n'
+import { elementDeChemin } from '../data/registre'
+import { noterRecent } from '../lib/recents'
+import EtoileFavori from './EtoileFavori'
 
 export default function Header() {
   const navigate = useNavigate()
@@ -10,9 +13,19 @@ export default function Header() {
   const { titreCustom } = useContext(TitreContext)
   const { demanderConfirmation } = useContext(NavGuardContext)
 
-  if (location.pathname === '/accueil') return null
-
   const titre = titreCustom || titrePage(location.pathname)
+  const element = elementDeChemin(location.pathname, location.search)
+
+  /* Récents de la recherche : chaque outil, médicament, protocole ou
+     référence ouvert, avec le titre affiché (nom du médicament, etc.).
+     Une fiche montre d'abord le titre générique, puis le vrai nom quand
+     il arrive : on attend ce titre personnalisé. */
+  const titreRecent = element && (element.type === 'medicament' || element.type === 'protocole') ? titreCustom : titre
+  useEffect(() => {
+    if (element && titreRecent) noterRecent({ ...element, titre: titreRecent })
+  }, [element?.route, element?.type, element?.cle, titreRecent]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (location.pathname === '/accueil' || location.pathname === '/recherche') return null
 
   // Formulaires qui se ferment avec un X plutôt qu'une flèche de retour.
   const fermeture = ['/drogues/ajouter'].includes(location.pathname)
@@ -31,6 +44,9 @@ export default function Header() {
         <i className={`ti ${fermeture ? 'ti-x' : 'ti-arrow-left'}`} aria-hidden="true"></i>
       </button>
       <h1 className="header-titre">{titre}</h1>
+      {element && (
+        <EtoileFavori element={element} titre={titre} className="header-favori" />
+      )}
     </header>
   )
 }

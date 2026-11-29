@@ -6,6 +6,7 @@ import { useProfil } from '../context/ProfilContext'
 import { t } from '../lib/i18n'
 
 const SOINS_GENERAUX = [
+  { id: 'examen-physique', label: t('Examen physique'), route: '/soins-generaux/examen-physique', pro: true },
   { id: 'ecg', label: 'ECG', route: '/chirurgie/ecg', pro: true },
   { id: 'dentisterie', label: t('Dentisterie'), route: '/soins-generaux/dentisterie', pro: true },
   { id: 'glasgow', label: t('Score de Glasgow modifié (MCGS)'), route: '/soins-generaux/glasgow', pro: true },

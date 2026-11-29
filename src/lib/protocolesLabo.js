@@ -12,13 +12,15 @@ import { enLangue } from './i18n'
 export async function chargerProtocolesLabo(categorieId, { estEquipe, teamId }) {
   const { data: { user } } = await supabase.auth.getUser()
   const clinique = !!(estEquipe && teamId)
+  // categorieId null : toutes les sections (recherche).
+  const section = q => (categorieId ? q.eq('categorie_id', categorieId) : q)
   const [{ data: base }, { data: perso }, { data: equipe }] = await Promise.all([
-    supabase.from('labo_protocoles').select('*').eq('categorie_id', categorieId).order('ordre'),
+    section(supabase.from('labo_protocoles').select('*')).order('ordre'),
     user
-      ? supabase.from('labo_protocoles_user').select('*').eq('user_id', user.id).is('equipe_id', null).eq('categorie_id', categorieId).order('ordre')
+      ? section(supabase.from('labo_protocoles_user').select('*').eq('user_id', user.id).is('equipe_id', null)).order('ordre')
       : Promise.resolve({ data: [] }),
     clinique
-      ? supabase.from('labo_protocoles_user').select('*').eq('equipe_id', teamId).eq('categorie_id', categorieId).order('ordre')
+      ? section(supabase.from('labo_protocoles_user').select('*').eq('equipe_id', teamId)).order('ordre')
       : Promise.resolve({ data: [] }),
   ])
 
