@@ -1,282 +1,224 @@
-import { useState, useMemo } from 'react'
-import { t, enAnglais } from '../lib/i18n'
+import { useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import { t, decimal } from '../lib/i18n'
 
-function arrondir(val, decimales = 3) {
-  if (!val || isNaN(val) || !isFinite(val)) return null
-  return Math.round(val * Math.pow(10, decimales)) / Math.pow(10, decimales)
+/* Dilution : C1 × V1 = C2 × V2.
+   Une concentration se donne en mg/mL ou en % (1 % = 10 mg/mL, soit
+   1 g/100 mL). Les calculs se font en mg/mL ; le détail du calcul
+   s'affiche dans l'unité de la concentration initiale. */
+
+const MODES = [
+  { id: 'concentration', label: t('Nouvelle concentration'), formule: <>C<sub>2</sub> = C<sub>1</sub> × V<sub>1</sub> ÷ V<sub>2</sub></> },
+  { id: 'diluant',       label: t('Volume de diluant'),      formule: <>{t('Diluant')} = C<sub>1</sub> × V<sub>1</sub> ÷ C<sub>2</sub> − V<sub>1</sub></> },
+  { id: 'volume',        label: t('Volume de départ'),       formule: <>V<sub>1</sub> = C<sub>2</sub> × V<sub>2</sub> ÷ C<sub>1</sub></> },
+]
+
+const UNITES = ['mg/mL', '%']
+
+// Nombre affiché : jusqu'à 3 décimales, sans zéros inutiles.
+function fmt(valeur) {
+  if (valeur == null || !isFinite(valeur)) return ''
+  return decimal(String(Math.round(valeur * 1000) / 1000))
 }
 
-// ─── MODES ───────────────────────────────────────────────
-const MODES = [
-  {
-    id: 'concentration',
-    label: t('Concentration'),
-    description: t('Calculer une nouvelle concentration'),
-    formule: 'C1V1 = <span style="color: var(--accent-gold)">C2</span>V2',
-    icone: 'ti-test-pipe',
-  },
-  {
-    id: 'diluant',
-    label: t('Diluant'),
-    description: t('Calculer le volume de diluant à ajouter'),
-    formule: 'V2 - V1',
-    icone: 'ti-droplet',
-  },
-  {
-    id: 'volume',
-    label: t('Volume'),
-    description: t('Calculer le volume de départ'),
-    formule: 'C1<span style="color: var(--accent-gold)">V1</span> = C2V2',
-    icone: 'ti-flask',
-  },
-]
+const lireNombre = texte => {
+  const n = parseFloat(texte)
+  return n > 0 ? n : null
+}
+const enMgMl = (valeur, unite) => (valeur == null ? null : unite === '%' ? valeur * 10 : valeur)
+const depuisMgMl = (valeur, unite) => (unite === '%' ? valeur / 10 : valeur)
+
+// « Réinitialiser » va dans l'en-tête de l'app, à droite du titre.
+const sansAbonnement = () => () => {}
+const lireEntete = () => document.querySelector('.header')
+
+function ChoixUnite({ valeur, onChange, etiquette }) {
+  return (
+    <div className="dil-unites" role="radiogroup" aria-label={etiquette}>
+      {UNITES.map(u => (
+        <button
+          key={u}
+          type="button"
+          role="radio"
+          aria-checked={valeur === u}
+          className={valeur === u ? 'actif' : ''}
+          onClick={() => onChange(u)}
+        >
+          {u}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function Champ({ id, code, label, valeur, onChange, placeholder, unite }) {
+  return (
+    <div className="dil-champ">
+      <label htmlFor={id} className="dil-etiquette">
+        <span className="dil-code">{code}</span>
+        {label}
+      </label>
+      <div className="dil-saisie">
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          value={valeur}
+          onChange={e => onChange(e.target.value.replace(',', '.'))}
+          placeholder={placeholder}
+        />
+        {unite}
+      </div>
+    </div>
+  )
+}
 
 export default function Dilution() {
   const [mode, setMode] = useState('concentration')
   const [uniteC1, setUniteC1] = useState('mg/mL')
   const [uniteC2, setUniteC2] = useState('mg/mL')
-
-  // Champs partagés
   const [c1, setC1] = useState('')
   const [v1, setV1] = useState('')
   const [c2, setC2] = useState('')
   const [v2, setV2] = useState('')
+  const entete = useSyncExternalStore(sansAbonnement, lireEntete, () => null)
 
-  // ─── CALCULS ─────────────────────────────────────────
-  // Convertir concentration selon unité (% → mg/mL : % × 10)
-  function toMgMl(val, unite) {
-    const v = parseFloat(val)
-    if (!v) return null
-    return unite === '%' ? v * 10 : v
+  const C1 = enMgMl(lireNombre(c1), uniteC1)
+  const C2 = enMgMl(lireNombre(c2), uniteC2)
+  const V1 = lireNombre(v1)
+  const V2 = lireNombre(v2)
+  // Valeurs telles qu'écrites dans le détail du calcul, dans l'unité de C1.
+  const dansUniteC1 = mgMl => fmt(depuisMgMl(mgMl, uniteC1))
+
+  /* Résultat du mode choisi.
+     principal : la valeur en gros ; calcul : le détail ; lignes : le reste. */
+  let resultat = null
+  let erreur = null
+  if (mode === 'concentration' && C1 && V1 && V2) {
+    if (V2 < V1) erreur = t('Le volume final doit être plus grand que le volume initial.')
+    else {
+      const c2MgMl = (C1 * V1) / V2
+      resultat = {
+        titre: t('Nouvelle concentration (C2)'),
+        valeur: fmt(depuisMgMl(c2MgMl, uniteC2)),
+        unite: uniteC2,
+        choixUnite: true,
+        calcul: `${dansUniteC1(C1)} × ${fmt(V1)} ÷ ${fmt(V2)} = ${dansUniteC1(c2MgMl)} ${uniteC1}`,
+        lignes: [[t('Diluant à ajouter'), `${fmt(V2 - V1)} mL`]],
+      }
+    }
+  } else if (mode === 'diluant' && C1 && V1 && C2) {
+    if (C2 > C1) erreur = t('La concentration finale doit être plus faible que la concentration initiale.')
+    else {
+      const v2Calc = (C1 * V1) / C2
+      resultat = {
+        titre: t('Diluant à ajouter'),
+        valeur: fmt(v2Calc - V1),
+        unite: 'mL',
+        calcul: `${dansUniteC1(C1)} × ${fmt(V1)} ÷ ${dansUniteC1(C2)} − ${fmt(V1)} = ${fmt(v2Calc - V1)} mL`,
+        lignes: [[t('Volume final (V2)'), `${fmt(v2Calc)} mL`]],
+      }
+    }
+  } else if (mode === 'volume' && C1 && C2 && V2) {
+    if (C2 > C1) erreur = t('La concentration finale doit être plus faible que la concentration initiale.')
+    else {
+      const v1Calc = (C2 * V2) / C1
+      resultat = {
+        titre: t('Volume de départ (V1)'),
+        valeur: fmt(v1Calc),
+        unite: 'mL',
+        calcul: `${dansUniteC1(C2)} × ${fmt(V2)} ÷ ${dansUniteC1(C1)} = ${fmt(v1Calc)} mL`,
+        lignes: [[t('Diluant à ajouter'), `${fmt(V2 - v1Calc)} mL`]],
+      }
+    }
   }
 
-  // Mode Concentration : C2 = C1V1 / V2
-  const resultatConcentration = useMemo(() => {
-    const C1 = toMgMl(c1, uniteC1)
-    const V1 = parseFloat(v1)
-    const V2 = parseFloat(v2)
-    if (!C1 || !V1 || !V2) return null
-    const c2Val = (C1 * V1) / V2
-    return uniteC2 === '%' ? arrondir(c2Val / 10) : arrondir(c2Val)
-  }, [c1, v1, v2, uniteC1, uniteC2])
+  const aDesDonnees = [c1, v1, c2, v2].some(v => v !== '')
+  function reinitialiser() {
+    setC1(''); setV1(''); setC2(''); setV2('')
+  }
 
-  // Mode Diluant : Vdiluant = V2 - V1, où V2 = C1V1/C2
-  const resultatDiluant = useMemo(() => {
-    const C1 = toMgMl(c1, uniteC1)
-    const V1 = parseFloat(v1)
-    const C2 = toMgMl(c2, uniteC2)
-    if (!C1 || !V1 || !C2) return null
-    const V2 = (C1 * V1) / C2
-    const vDiluant = V2 - V1
-    if (vDiluant < 0) return null
-    return { vDiluant: arrondir(vDiluant), v2Total: arrondir(V2) }
-  }, [c1, v1, c2, uniteC1, uniteC2])
-
-  // Mode Volume : V1 = C2V2 / C1
-  const resultatVolume = useMemo(() => {
-    const C1 = toMgMl(c1, uniteC1)
-    const C2 = toMgMl(c2, uniteC2)
-    const V2 = parseFloat(v2)
-    if (!C1 || !C2 || !V2) return null
-    return arrondir((C2 * V2) / C1)
-  }, [c1, c2, v2, uniteC1, uniteC2])
+  const modeActif = MODES.find(m => m.id === mode)
+  const champC1 = (
+    <Champ
+      id="dil-c1" code="C1" label={t('Concentration initiale')} valeur={c1} onChange={setC1} placeholder={t('Ex: 10')}
+      unite={<ChoixUnite valeur={uniteC1} onChange={setUniteC1} etiquette={t('Unité de la concentration initiale')} />}
+    />
+  )
+  const champC2 = (
+    <Champ
+      id="dil-c2" code="C2" label={t('Concentration finale')} valeur={c2} onChange={setC2} placeholder={t('Ex: 1')}
+      unite={<ChoixUnite valeur={uniteC2} onChange={setUniteC2} etiquette={t('Unité de la concentration finale')} />}
+    />
+  )
+  const champV1 = <Champ id="dil-v1" code="V1" label={t('Volume initial')} valeur={v1} onChange={setV1} placeholder={t('Ex: 5')} unite={<span className="dil-unite-fixe">mL</span>} />
+  const champV2 = <Champ id="dil-v2" code="V2" label={t('Volume final')} valeur={v2} onChange={setV2} placeholder={t('Ex: 50')} unite={<span className="dil-unite-fixe">mL</span>} />
 
   return (
-    <div className="page-calculateurs">
-      <div className="calc-form">
+    <div className="page-calculateurs dil-page">
 
-        {/* ─── SÉLECTEUR DE MODE ──────────────── */}
-        <div className="dilution-modes">
+      {entete && createPortal(
+        <button type="button" className="fluido-reset" onClick={reinitialiser} disabled={!aDesDonnees} aria-label={t('Réinitialiser le calcul')}>
+          <i className="ti ti-refresh" aria-hidden="true"></i>
+          {t('Réinitialiser')}
+        </button>,
+        entete,
+      )}
+
+      {/* ─── JE CHERCHE ─── */}
+      <section className="dil-section">
+        <h2 id="dil-cherche" className="dil-section-titre">{t('Je cherche')}</h2>
+        <div className="dil-modes" role="radiogroup" aria-labelledby="dil-cherche">
           {MODES.map(m => (
             <button
               key={m.id}
-              className={`dilution-mode-btn ${mode === m.id ? 'actif' : ''}`}
+              type="button"
+              role="radio"
+              aria-checked={mode === m.id}
+              className={mode === m.id ? 'actif' : ''}
               onClick={() => setMode(m.id)}
             >
-              <i className={`ti ${m.icone}`}></i>
-              <span className="dilution-mode-label">{m.label}</span>
-              <span className="dilution-mode-desc">{m.description}</span>
-              <span className="dilution-mode-formule" dangerouslySetInnerHTML={{ __html: m.formule }} />
+              {m.label}
             </button>
           ))}
         </div>
-
-        {/* ─── MODE CONCENTRATION ─────────────── */}
-        {mode === 'concentration' && (
-          <>
-            <div className="champ">
-              <label>{t('Concentration initiale (C1)')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-test-pipe" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input type="text" inputMode="decimal" value={c1} onChange={e => setC1(e.target.value.replace(',', '.'))} placeholder="Ex: 10" />
-                <div className="radio-groupe">
-                  <button className={`radio-btn ${uniteC1 === 'mg/mL' ? 'active' : ''}`} onClick={() => setUniteC1('mg/mL')}>mg/mL</button>
-                  <button className={`radio-btn ${uniteC1 === '%' ? 'active' : ''}`} onClick={() => setUniteC1('%')}>%</button>
-                </div>
-              </div>
-            </div>
-
-            <div className="champ">
-              <label>{t('Volume initial (V1)')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-flask" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input type="text" inputMode="decimal" value={v1} onChange={e => setV1(e.target.value.replace(',', '.'))} placeholder="Ex: 5" />
-                <span className="unite-fixe">mL</span>
-              </div>
-            </div>
-
-            <div className="champ">
-              <label>{t('Volume final (V2)')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-flask" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input type="text" inputMode="decimal" value={v2} onChange={e => setV2(e.target.value.replace(',', '.'))} placeholder="Ex: 50" />
-                <span className="unite-fixe">mL</span>
-              </div>
-            </div>
-
-            <div className="dilution-resultat">
-              <p className="dilution-resultat-valeur">
-                <strong>{resultatConcentration ?? '—'} {uniteC2}</strong> {t('est la nouvelle concentration')}
-              </p>
-              <div className="radio-groupe" style={{ margin: '8px auto 0' }}>
-                <button className={`radio-btn ${uniteC2 === 'mg/mL' ? 'active' : ''}`} onClick={() => setUniteC2('mg/mL')}>mg/mL</button>
-                <button className={`radio-btn ${uniteC2 === '%' ? 'active' : ''}`} onClick={() => setUniteC2('%')}>%</button>
-              </div>
-              {resultatConcentration && (
-                <p className="dilution-resultat-texte">
-                  {t('{v1} mL de la solution à {c1} {u1} + {vd} mL de diluant = {v2} mL à {c2} {u2}', { v1: v1 || '0', c1: c1 || '0', u1: uniteC1, vd: arrondir((parseFloat(v2) || 0) - (parseFloat(v1) || 0)), v2: v2 || '0', c2: resultatConcentration, u2: uniteC2 })}
-                </p>
-              )}
-            </div>
-          </>
-        )}
-
-        {/* ─── MODE DILUANT ───────────────────── */}
-        {mode === 'diluant' && (
-          <>
-            <div className="champ">
-              <label>{t('Concentration initiale (C1)')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-test-pipe" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input type="text" inputMode="decimal" value={c1} onChange={e => setC1(e.target.value.replace(',', '.'))} placeholder="Ex: 10" />
-                <div className="radio-groupe">
-                  <button className={`radio-btn ${uniteC1 === 'mg/mL' ? 'active' : ''}`} onClick={() => setUniteC1('mg/mL')}>mg/mL</button>
-                  <button className={`radio-btn ${uniteC1 === '%' ? 'active' : ''}`} onClick={() => setUniteC1('%')}>%</button>
-                </div>
-              </div>
-            </div>
-
-            <div className="champ">
-              <label>{t('Volume initial (V1)')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-flask" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input type="text" inputMode="decimal" value={v1} onChange={e => setV1(e.target.value.replace(',', '.'))} placeholder="Ex: 5" />
-                <span className="unite-fixe">mL</span>
-              </div>
-            </div>
-
-            <div className="champ">
-              <label>{t('Concentration finale (C2)')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-test-pipe" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input type="text" inputMode="decimal" value={c2} onChange={e => setC2(e.target.value.replace(',', '.'))} placeholder="Ex: 1" />
-                <div className="radio-groupe">
-                  <button className={`radio-btn ${uniteC2 === 'mg/mL' ? 'active' : ''}`} onClick={() => setUniteC2('mg/mL')}>mg/mL</button>
-                  <button className={`radio-btn ${uniteC2 === '%' ? 'active' : ''}`} onClick={() => setUniteC2('%')}>%</button>
-                </div>
-              </div>
-            </div>
-
-            <div className="dilution-resultat">
-              <p className="dilution-resultat-valeur">
-                {enAnglais
-                  ? <>Add <strong>{resultatDiluant?.vDiluant ?? '—'} mL</strong> of diluent</>
-                  : <>Ajouter <strong>{resultatDiluant?.vDiluant ?? '—'} mL</strong> de diluant</>}
-              </p>
-              {resultatDiluant && (
-                <p className="dilution-resultat-texte">
-                  {t('{v1} mL de la solution à {c1} {u1} + {vd} mL de diluant = {v2} mL à {c2} {u2}', { v1: v1 || '0', c1: c1 || '0', u1: uniteC1, vd: resultatDiluant.vDiluant, v2: resultatDiluant.v2Total, c2: c2 || '0', u2: uniteC2 })}
-                </p>
-              )}
-            </div>
-          </>
-        )}
-
-        {/* ─── MODE VOLUME ────────────────────── */}
-        {mode === 'volume' && (
-          <>
-            <div className="champ">
-              <label>{t('Concentration initiale (C1)')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-test-pipe" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input type="text" inputMode="decimal" value={c1} onChange={e => setC1(e.target.value.replace(',', '.'))} placeholder="Ex: 10" />
-                <div className="radio-groupe">
-                  <button className={`radio-btn ${uniteC1 === 'mg/mL' ? 'active' : ''}`} onClick={() => setUniteC1('mg/mL')}>mg/mL</button>
-                  <button className={`radio-btn ${uniteC1 === '%' ? 'active' : ''}`} onClick={() => setUniteC1('%')}>%</button>
-                </div>
-              </div>
-            </div>
-
-            <div className="champ">
-              <label>{t('Concentration finale (C2)')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-test-pipe" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input type="text" inputMode="decimal" value={c2} onChange={e => setC2(e.target.value.replace(',', '.'))} placeholder="Ex: 1" />
-                <div className="radio-groupe">
-                  <button className={`radio-btn ${uniteC2 === 'mg/mL' ? 'active' : ''}`} onClick={() => setUniteC2('mg/mL')}>mg/mL</button>
-                  <button className={`radio-btn ${uniteC2 === '%' ? 'active' : ''}`} onClick={() => setUniteC2('%')}>%</button>
-                </div>
-              </div>
-            </div>
-
-            <div className="champ">
-              <label>{t('Volume final (V2)')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-flask" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input type="text" inputMode="decimal" value={v2} onChange={e => setV2(e.target.value.replace(',', '.'))} placeholder="Ex: 50" />
-                <span className="unite-fixe">mL</span>
-              </div>
-            </div>
-
-            <div className="dilution-resultat">
-              <p className="dilution-resultat-valeur">
-                {enAnglais
-                  ? <>Take <strong>{resultatVolume ?? '—'} mL</strong> of the {c1 || '0'} {uniteC1} solution</>
-                  : <>Prendre <strong>{resultatVolume ?? '—'} mL</strong> de la solution à {c1 || '0'} {uniteC1}</>}
-              </p>
-              {resultatVolume && (
-                <p className="dilution-resultat-texte">
-                  {t('{v1} mL de la solution à {c1} {u1} + {vd} mL de diluant = {v2} mL à {c2} {u2}', { v1: resultatVolume, c1: c1 || '0', u1: uniteC1, vd: arrondir((parseFloat(v2) || 0) - resultatVolume), v2: v2 || '0', c2: c2 || '0', u2: uniteC2 })}
-                </p>
-              )}
-            </div>
-          </>
-        )}
-
-        {/* ─── AVERTISSEMENT ──────────────────── */}
-        <div className="calc-avertissement">
-          <i className="ti ti-alert-circle"></i>
-          {t('Validez toujours vos calculs avec le vétérinaire responsable avant de préparer une solution.')}
+        <div className="dil-formule">
+          <span>{modeActif.formule}</span>
+          <i className="ti ti-math-function" aria-hidden="true"></i>
         </div>
+      </section>
 
+      {/* ─── DONNÉES ─── */}
+      <section className="dil-section">
+        <h2 className="dil-section-titre">{t('Données')}</h2>
+        {champC1}
+        {mode === 'concentration' && <>{champV1}{champV2}</>}
+        {mode === 'diluant' && <>{champV1}{champC2}</>}
+        {mode === 'volume' && <>{champC2}{champV2}</>}
+      </section>
+
+      {/* ─── RÉSULTAT ─── */}
+      {erreur && <p className="dil-erreur"><i className="ti ti-alert-triangle" aria-hidden="true"></i>{erreur}</p>}
+      {resultat && (
+        <div className="dil-resultat" aria-live="polite">
+          <div className="dil-resultat-entete">
+            <span className="dil-resultat-titre">{resultat.titre}</span>
+            {resultat.choixUnite && <ChoixUnite valeur={uniteC2} onChange={setUniteC2} etiquette={t('Unité du résultat')} />}
+          </div>
+          <strong className="dil-resultat-valeur">{resultat.valeur} <span>{resultat.unite}</span></strong>
+          <span className="dil-resultat-calcul">{resultat.calcul}</span>
+          {resultat.lignes.map(([nom, valeur]) => (
+            <div key={nom} className="dil-resultat-ligne">
+              <span>{nom}</span>
+              <strong>{valeur}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="calc-avertissement fluido-avertissement">
+        <i className="ti ti-info-circle" aria-hidden="true"></i>
+        <span>{t('Valide toujours tes calculs avec le vétérinaire responsable avant de préparer une solution.')}</span>
       </div>
     </div>
   )

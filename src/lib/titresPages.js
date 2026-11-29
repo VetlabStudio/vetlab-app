@@ -8,7 +8,7 @@ const titres = {
   '/calculateurs/fluido': 'Fluidothérapie',
   '/calculateurs/conversion': 'Conversion',
   '/calculateurs/besoin': 'Besoin énergétique',
-  '/calculateurs/dilution': 'Dilution C1V1-C2V2',
+  '/calculateurs/dilution': 'Dilution',
   '/calculateurs/transfusion': 'Transfusion sanguine',
   '/calculateurs/mise-bas': 'Date de mise bas',
   '/calculateurs/toxicite': 'Toxicité chocolat',

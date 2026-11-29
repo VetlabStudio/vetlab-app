@@ -415,6 +415,9 @@ export default function Fluidotherapie() {
               </div>
             </div>
           </div>
+          {poids === '' && (
+            <p className="fluido-note-poids">{t('Entre le poids de l\'animal pour calculer le débit.')}</p>
+          )}
           {poids !== '' && poidsKg <= 0 && (
             <p className="fluido-erreur">{t('Poids invalide, entrez une valeur supérieure à 0.')}</p>
           )}

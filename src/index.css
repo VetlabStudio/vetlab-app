@@ -13190,6 +13190,7 @@ button.perso-etape-num { cursor: pointer; }
   font-family: var(--font); font-size: 12.5px; font-weight: 600; color: var(--text-hint);
 }
 .fluido-unites button.actif { background: var(--primary); color: #FFFFFF; }
+.fluido-note-poids { margin: 2px 2px 0; font-size: 12.5px; color: var(--text-hint); }
 .fluido-poids-kg { margin: 0; text-align: right; font-size: 12px; color: var(--text-hint); font-variant-numeric: tabular-nums; }
 .fluido-patient .fluido-erreur { margin: 0; text-align: right; }
 
@@ -13265,3 +13266,63 @@ button.perso-etape-num { cursor: pointer; }
 .fluido-barre-textes { display: flex; flex-direction: column; line-height: 1.2; }
 .fluido-barre-etiquette { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 .fluido-barre-valeur { display: inline-flex; align-items: baseline; gap: 8px; }
+
+/* ─── Dilution (C1 × V1 = C2 × V2) ─── */
+.dil-page { display: flex; flex-direction: column; gap: 22px; padding-bottom: 24px; }
+.dil-section { display: flex; flex-direction: column; gap: 10px; }
+.dil-section-titre { margin: 0 2px; font-family: var(--font); font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--text-primary); }
+/* Je cherche : trois choix, le choisi en carte blanche. */
+.dil-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--accent-light); }
+.dil-modes button {
+  min-height: 46px; padding: 6px 4px; border: none; border-radius: 11px; background: none; cursor: pointer;
+  font-family: var(--font); font-size: 12.5px; font-weight: 600; line-height: 1.2; color: var(--text-hint); text-wrap: balance;
+}
+.dil-modes button.actif { background: #FFFFFF; color: var(--text-primary); box-shadow: 0 1px 4px rgba(33, 48, 88, 0.12); }
+.dil-formule {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 12px;
+  background: #F3F1FB; font-family: var(--font); font-size: 14px; font-weight: 600; color: #5E4BB0;
+}
+.dil-formule sub, .dil-resultat sub { font-size: 0.7em; }
+.dil-formule .ti { font-size: 17px; color: #8E80D8; }
+/* Champs : pastille C1 / V1 / V2 et unité à droite. */
+.dil-champ { display: flex; flex-direction: column; gap: 6px; }
+.dil-etiquette { display: flex; align-items: center; gap: 8px; margin: 0 2px; font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+.dil-code {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 20px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 6px; background: #ECEAF4; font-size: 11px; font-weight: 700; color: var(--text-hint);
+}
+.dil-saisie {
+  display: flex; align-items: center; gap: 8px; height: 50px; box-sizing: border-box; padding: 0 6px 0 16px;
+  border: 1px solid #E2DDF3; border-radius: 14px; background: #F8F6FD;
+}
+.dil-saisie:focus-within { border-color: #9C8FE0; background: #FFFFFF; }
+.dil-saisie input {
+  flex: 1; min-width: 0; padding: 0; border: none; background: none;
+  font-family: var(--font); font-size: 16px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
+.dil-saisie input:focus { outline: none; }
+.dil-unite-fixe { padding-right: 10px; font-size: 14px; font-weight: 600; color: var(--text-hint); }
+.dil-unites { display: flex; flex-shrink: 0; padding: 3px; border-radius: 999px; background: var(--accent-light); }
+.dil-unites button {
+  min-width: 34px; height: 30px; padding: 0 10px; border: none; border-radius: 999px; background: none; cursor: pointer;
+  font-family: var(--font); font-size: 13px; font-weight: 600; color: var(--text-hint);
+}
+.dil-unites button.actif { background: var(--primary); color: #FFFFFF; }
+/* Résultat : carte menthe. */
+.dil-resultat { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 16px; background: var(--primary-light); color: var(--text-primary); }
+.dil-resultat-entete { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
+.dil-resultat-titre { font-size: 13px; font-weight: 600; }
+.dil-resultat .dil-unites { background: rgba(255, 255, 255, 0.55); }
+.dil-resultat-valeur { font-size: 32px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.dil-resultat-valeur span { font-size: 17px; font-weight: 600; }
+.dil-resultat-calcul { font-size: 12.5px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.dil-resultat-ligne {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 10px;
+  border-top: 1px solid rgba(33, 48, 88, 0.14); font-size: 13.5px;
+}
+.dil-resultat-ligne strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.dil-erreur {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px;
+  background: #FBEDE3; font-size: 13px; color: #8A4A1F;
+}
+.dil-erreur .ti { flex-shrink: 0; margin-top: 1px; font-size: 16px; }
