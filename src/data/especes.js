@@ -10,7 +10,7 @@ export const ESPECES_CONFIG = {
   chevre:     { icone: '/icone-chevre.svg', label: t('Chèvre') },
   cochon:     { icone: '/icone-cochon.svg', label: t('Cochon') },
   lapin:      { icone: '/icone-lapin.svg', label: t('Lapin') },
-  furet:      { icone: '/furet.svg', label: t('Furet'), ratio: 38 / 30 },
+  furet:      { icone: '/icone-furet.svg', label: t('Furet') },
   oiseau:     { icone: '/icone-oiseau.svg', label: t('Oiseau') },
   serpent:    { icone: '/icone-serpent.svg', label: t('Serpent') },
   lezard:     { icone: '/icone-lezard.svg', label: t('Lézard') },

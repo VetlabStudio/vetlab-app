@@ -63,4 +63,8 @@ export default {
   "{n} procédures": "{n} procedures",
   "{n} référence": "{n} reference",
   "{n} références": "{n} references",
+  "Animaux de compagnie": "Companion animals",
+  "Animaux de ferme": "Farm animals",
+  "Animaux exotiques": "Exotic animals",
+  "Autres espèces": "Other species",
 }

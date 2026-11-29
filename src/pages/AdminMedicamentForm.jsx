@@ -3,6 +3,12 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { traduireErreur } from '../lib/messagesErreur'
 import { estExotiqueSeulement } from '../lib/especesExotiques'
+import TiroirEspeces from '../components/TiroirEspeces'
+import { ESPECES_CONFIG } from '../data/especes'
+
+// Espèces proposées dans le tiroir de choix.
+const ESPECES_FORMULAIRE = ['chien', 'chat', 'cheval', 'vache', 'mouton', 'lama', 'lapin', 'furet', 'oiseau', 'serpent', 'lezard', 'tortue', 'poisson', 'amphibien', 'rongeur', 'chinchilla', 'cobaye', 'herisson']
+  .map(id => ({ id, ...ESPECES_CONFIG[id] }))
 
 const CATEGORIES = [
   'Anesthésiques / Analgésiques',
@@ -490,55 +496,14 @@ export default function AdminMedicamentForm() {
 
       {/* POPUP ESPÈCES */}
       {popupEspece && (
-        <div className="popup-overlay" onClick={() => setPopupEspece(false)}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <div className="popup-header">
-              <span>Choisir une ou plusieurs espèce(s)</span>
-              <button className="popup-close" onClick={() => setPopupEspece(false)}>✕</button>
-            </div>
-            <div className="popup-especes">
-              {[
-  { id: 'chien',        label: 'Chien',              icone: '/icone-chien.svg' },
-  { id: 'chat',         label: 'Chat',               icone: '/icone-chat.svg' },
-  { id: 'cheval',       label: 'Cheval',             icone: '/icone-cheval.png' },
-  { id: 'vache',        label: 'Vache',              icone: '/icone-vache.png' },
-  { id: 'mouton',       label: 'Mouton',             icone: '/icone-mouton.png' },
-  { id: 'lama',         label: 'Lama',               icone: '/icone-lama.png' },
-  { id: 'lapin',        label: 'Lapin',              icone: '/icone-lapin.png' },
-  { id: 'furet',        label: 'Furet',              icone: '/icone-furet.png', ratio: 38 / 30 },
-  { id: 'oiseau',       label: 'Oiseau',            icone: '/icone-oiseau.png' },
-  { id: 'serpent',      label: 'Serpent',            icone: '/icone-serpent.png' },
-  { id: 'lezard',       label: 'Lézard',             icone: '/icone-lezard.png' },
-  { id: 'tortue',       label: 'Tortue',             icone: '/icone-tortue.png' },
-  { id: 'poisson',      label: 'Poisson',           icone: '/icone-poisson.png' },
-  { id: 'amphibien',    label: 'Amphibien',         icone: '/icone-grenouille.png' },
-  { id: 'rongeur',      label: 'Rongeur',           icone: '/icone-rongeurs.png' },
-  { id: 'chinchilla',   label: 'Chinchilla',         icone: '/icone-chinchilla.png' },
-  { id: 'cobaye',       label: 'Cochon d\'Inde',     icone: '/icone-cobaye.png' },
-  { id: 'herisson',     label: 'Hérisson',           icone: '/icone-herisson.png' },
-].map(esp => (
-                <label key={esp.id} className="popup-espece-item">
-  <input
-    type="checkbox"
-    checked={form.especes.includes(esp.id)}
-    onChange={() => toggleEspece(esp.id)}
-  />
-  {esp.icone
-    ? <img src={esp.icone} alt={esp.label} className="espece-icone-popup" style={esp.ratio ? { width: 28 * esp.ratio } : undefined} />
-    : <div className="espece-icone-popup espece-icone-placeholder"></div>
-  }
-  <span>{esp.label}</span>
-</label>
-              ))}
-            </div>
-            <button
-              className="btn-sauvegarder"
-              onClick={() => setPopupEspece(false)}
-            >
-              Enregistrer
-            </button>
-          </div>
-        </div>
+        <TiroirEspeces
+          multiple
+          titre="Choisir une ou plusieurs espèce(s)"
+          options={ESPECES_FORMULAIRE}
+          valeur={form.especes}
+          onChange={toggleEspece}
+          onFermer={() => setPopupEspece(false)}
+        />
       )}
 
     </div>

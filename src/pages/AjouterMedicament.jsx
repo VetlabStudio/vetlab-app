@@ -5,8 +5,13 @@ import { traduireErreur } from '../lib/messagesErreur'
 import { TitreContext } from '../context/NavigationContext'
 import { useProfil } from '../context/ProfilContext'
 import { ESPECES_EXOTIQUES, estExotiqueSeulement } from '../lib/especesExotiques'
-import { t, chiffres } from '../lib/i18n'
+import { t, tn, chiffres } from '../lib/i18n'
 import { ESPECES_CONFIG } from '../data/especes'
+import TiroirEspeces, { TiroirListe } from '../components/TiroirEspeces'
+
+// Espèces proposées dans le tiroir de choix.
+const ESPECES_FORMULAIRE = ['chien', 'chat', 'cheval', 'vache', 'mouton', 'lama', 'chevre', 'cochon', 'lapin', 'furet', 'oiseau', 'serpent', 'lezard', 'tortue', 'poisson', 'amphibien', 'rongeur', 'chinchilla', 'cobaye', 'herisson']
+  .map(id => ({ id, ...ESPECES_CONFIG[id] }))
 
 const CATEGORIES = [
   'Anesthésiques / Analgésiques',
@@ -33,6 +38,12 @@ const CATEGORIES = [
   'Divers',
 ]
 
+// Catégories groupées pour le tiroir de choix.
+const GROUPES_CATEGORIES = [
+  { titre: 'Usage courant',              categories: CATEGORIES.slice(0, CATEGORIES.indexOf('Antiparasitaires')) },
+  { titre: 'Surtout chez les exotiques', categories: CATEGORIES.slice(CATEGORIES.indexOf('Antiparasitaires')) },
+]
+
 const VOIES = [
   'Intraveineux (IV)',
   'Intramusculaire (IM)',
@@ -54,6 +65,23 @@ const VOIES = [
   'Auriculaire',
   'Intralésionnel',
   'Infiltration locale',
+]
+
+// Voies montrées d'emblée ; les autres s'ouvrent avec « + n autres voies ».
+const VOIES_PRINCIPALES = ['Intraveineux (IV)', 'Intramusculaire (IM)', 'Sous-cutanée (SC)', 'Per Os (PO)']
+// « Intraveineux (IV) » → « IV » ; une voie sans abréviation garde son nom.
+const abreviationVoie = voie => voie.match(/\(([^)]+)\)$/)?.[1] ?? null
+
+// Espèces offertes en puces ; les autres passent par le tiroir.
+const ESPECES_RAPIDES = ['chien', 'chat', 'lapin']
+
+// Informations cliniques : une ligne d'accordéon chacune.
+const INFOS = [
+  { champ: 'indication',         label: 'Indication',                        placeholder: 'Indication clinique' },
+  { champ: 'interactions',       label: 'Interactions médicamenteuses',      placeholder: 'Interactions...' },
+  { champ: 'effets_secondaires', label: 'Effets secondaires',                placeholder: 'Effets secondaires...' },
+  { champ: 'contre_indications', label: 'Contre-indications et précautions', placeholder: 'Contre-indications...' },
+  { champ: 'notes',              label: 'Notes',                             placeholder: 'Notes...' },
 ]
 
 const UNITES_DOSE = ['mg/kg', 'mcg/kg', 'UI/kg', 'mL/kg']
@@ -98,6 +126,9 @@ export default function AjouterMedicament() {
   const [sauvegarde, setSauvegarde] = useState(false)
   const [erreur, setErreur] = useState('')
   const [popupEspece, setPopupEspece] = useState(false)
+  const [tiroirCategorie, setTiroirCategorie] = useState(false)
+  const [voiesOuvertes, setVoiesOuvertes] = useState(false)
+  const [infoOuverte, setInfoOuverte] = useState(null)
   const [sousCategoriesDisponibles, setSousCategoriesDisponibles] = useState([])
 
   useEffect(() => {
@@ -136,6 +167,16 @@ export default function AjouterMedicament() {
         ? prev.especes.filter(e => e !== espece)
         : [...prev.especes, espece],
     }))
+  }
+
+  function toggleSousCategorie(nom) {
+    setForm(prev => {
+      const actuelles = prev.sous_categories || []
+      return {
+        ...prev,
+        sous_categories: actuelles.includes(nom) ? actuelles.filter(s => s !== nom) : [...actuelles, nom],
+      }
+    })
   }
 
   async function sauvegarder() {
@@ -185,221 +226,263 @@ export default function AjouterMedicament() {
     navigate(-1)
   }
 
-  return (
-    <div className="admin-page">
-      <div className="form-scroll">
+  const especesVisibles = [...ESPECES_RAPIDES, ...form.especes.filter(e => !ESPECES_RAPIDES.includes(e))]
+  const autresVoies = VOIES.filter(v => !VOIES_PRINCIPALES.includes(v))
+  const voiesVisibles = voiesOuvertes
+    ? VOIES_PRINCIPALES
+    : [...VOIES_PRINCIPALES, ...autresVoies.filter(v => form.voies_admin.includes(v))]
 
-        {/* NOM */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Nom *')}</label>
-          <input
-            className="form-input"
-            placeholder={t('Nom du médicament')}
-            value={form.nom}
-            onChange={e => handleChange('nom', e.target.value)}
-          />
-        </div>
+  function puceVoie(voie) {
+    const choisie = form.voies_admin.includes(voie)
+    const abrege = abreviationVoie(voie)
+    return (
+      <button
+        key={voie}
+        type="button"
+        className={`medf-puce${choisie ? ' actif' : ''}`}
+        aria-pressed={choisie}
+        aria-label={abrege ? t(voie) : undefined}
+        title={abrege ? t(voie) : undefined}
+        onClick={() => toggleVoie(voie)}
+      >
+        {abrege || t(voie)}
+      </button>
+    )
+  }
 
-        {/* INDICATION */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Indication')}</label>
-          <input
-            className="form-input"
-            placeholder={t('Indication clinique')}
-            value={form.indication}
-            onChange={e => handleChange('indication', e.target.value)}
-          />
-        </div>
-
-        {/* CATÉGORIE */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Catégorie *')}</label>
-          <select
-            className="form-input form-select"
-            value={form.categorie}
-            onChange={e => handleChange('categorie', e.target.value)}
-          >
-            <option value="">{t('Choisir une catégorie')}</option>
-            {CATEGORIES.map(c => (
-              <option key={c} value={c}>{t(c)}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* SOUS-CATÉGORIES */}
-{sousCategoriesDisponibles.length > 0 && (
-  <div className="form-groupe">
-    <label className="form-label">{t('Sous-catégorie(s)')}</label>
-    <div className="voies-liste">
-      {sousCategoriesDisponibles.map(sc => (
-        <label key={sc.id} className="voie-item">
-          <span>{t(sc.nom)}</span>
-          <input
-            type="checkbox"
-            checked={(form.sous_categories || []).includes(sc.nom)}
-            onChange={() => {
-              setForm(prev => {
-                const current = prev.sous_categories || []
-                return {
-                  ...prev,
-                  sous_categories: current.includes(sc.nom)
-                    ? current.filter(s => s !== sc.nom)
-                    : [...current, sc.nom],
-                }
-              })
-            }}
-          />
+  function champUnite({ id, label, requis, valeur, champ, unites, champUnite, uniteFixe }) {
+    return (
+      <div className="medf-champ">
+        <label htmlFor={id} className="medf-etiquette">
+          {label}{requis && <span className="medf-requis"> *</span>}
         </label>
-      ))}
-    </div>
-  </div>
-)}
+        <div className="medf-saisie medf-saisie--unite">
+          <input
+            id={id}
+            type="text"
+            inputMode="decimal"
+            value={valeur}
+            onChange={e => handleChange(champ, e.target.value.replace(',', '.'))}
+          />
+          {uniteFixe
+            ? <span className="medf-unite-fixe">{chiffres(uniteFixe)}</span>
+            : (
+              <span className="medf-unite">
+                <select value={form[champUnite]} onChange={e => handleChange(champUnite, e.target.value)} aria-label={t('Unité')}>
+                  {unites.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
+                </select>
+                <i className="ti ti-chevron-down" aria-hidden="true"></i>
+              </span>
+            )}
+        </div>
+      </div>
+    )
+  }
 
-        {/* ESPÈCES */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Espèce(s) *')}</label>
-          <div className="espece-choisir">
-            <span className="espece-choisie-texte">
-              {form.especes.length
-                ? form.especes.map(e => ESPECES_CONFIG[e]?.label || e).join(', ')
-                : t('Aucune espèce choisie')}
+  const champConcentration = champUnite({
+    id: 'medf-concentration', label: t('Concentration'), requis: true, valeur: form.concentration,
+    champ: 'concentration', unites: UNITES_CONC, champUnite: 'unite_concentration',
+  })
+
+  return (
+    <div className="medf-page">
+
+      {/* ─── IDENTIFICATION ─── */}
+      <section className="medf-section">
+        <div className="medf-section-entete">
+          <h2>{t('Identification')}</h2>
+          <span className="medf-section-note"><span className="medf-requis">*</span> {t('obligatoire')}</span>
+        </div>
+
+        <div className="medf-champ">
+          <label htmlFor="medf-nom" className="medf-etiquette">{t('Nom')}<span className="medf-requis"> *</span></label>
+          <div className="medf-saisie">
+            <input id="medf-nom" placeholder={t('Nom du médicament')} value={form.nom} onChange={e => handleChange('nom', e.target.value)} />
+          </div>
+        </div>
+
+        <div className="medf-champ">
+          <span id="medf-categorie-etiquette" className="medf-etiquette">{t('Catégorie')}<span className="medf-requis"> *</span></span>
+          <button
+            type="button"
+            className="medf-saisie medf-saisie--liste medf-choix"
+            aria-labelledby="medf-categorie-etiquette"
+            aria-haspopup="dialog"
+            onClick={() => setTiroirCategorie(true)}
+          >
+            <span className={form.categorie ? '' : 'medf-choix-vide'}>
+              {form.categorie ? t(form.categorie) : t('Choisir une catégorie')}
             </span>
-            <button type="button" className="btn-choisir-espece" onClick={() => setPopupEspece(true)}>
-              {t('Choisir')}
+            <i className="ti ti-chevron-down" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        {sousCategoriesDisponibles.length > 0 && (
+          <div className="medf-champ">
+            <span className="medf-etiquette">{t('Sous-catégorie(s)')}</span>
+            <div className="medf-puces">
+              {sousCategoriesDisponibles.map(sc => {
+                const choisie = (form.sous_categories || []).includes(sc.nom)
+                return (
+                  <button key={sc.id} type="button" className={`medf-puce${choisie ? ' actif' : ''}`} aria-pressed={choisie} onClick={() => toggleSousCategorie(sc.nom)}>
+                    {t(sc.nom)}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="medf-champ">
+          <span className="medf-etiquette">{t('Espèces')}<span className="medf-requis"> *</span></span>
+          <div className="medf-puces">
+            {especesVisibles.map(id => {
+              const esp = ESPECES_CONFIG[id]
+              const choisie = form.especes.includes(id)
+              return (
+                <button key={id} type="button" className={`medf-puce medf-puce--espece${choisie ? ' actif' : ''}`} aria-pressed={choisie} onClick={() => toggleEspece(id)}>
+                  {esp?.icone && <img src={esp.icone} alt="" />}
+                  {esp?.label || id}
+                </button>
+              )
+            })}
+            <button type="button" className="medf-puce medf-puce--autres" onClick={() => setPopupEspece(true)}>
+              <i className="ti ti-dots" aria-hidden="true"></i>
+              {t('Autres')}
             </button>
           </div>
         </div>
+      </section>
 
-        {/* TYPE DE DOSE */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Dosage *')}</label>
-          <div className="toggle-groupe">
-            <button type="button" className={`toggle-btn ${form.type_dose === 'fixe' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'fixe')}>{t('Dose fixe')}</button>
-            <button type="button" className={`toggle-btn ${form.type_dose === 'min_max' ? 'actif' : ''}`} onClick={() => handleChange('type_dose', 'min_max')}>{t('Dose min/max')}</button>
+      {/* ─── DOSAGE ─── */}
+      <section className="medf-section">
+        <div className="medf-section-entete"><h2>{t('Dosage')}</h2></div>
+        <div className="medf-segments" role="radiogroup" aria-label={t('Dosage')}>
+          {[['fixe', t('Dose fixe')], ['min_max', t('Dose min/max')]].map(([id, label]) => (
+            <button key={id} type="button" role="radio" aria-checked={form.type_dose === id} className={form.type_dose === id ? 'actif' : ''} onClick={() => handleChange('type_dose', id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {form.type_dose === 'fixe' ? (
+          <div className="medf-grille">
+            {champUnite({ id: 'medf-dose', label: t('Dose'), requis: true, valeur: form.dose_min, champ: 'dose_min', unites: UNITES_DOSE, champUnite: 'unite_dose' })}
+            {champConcentration}
           </div>
-          {form.type_dose === 'fixe' ? (
-            <div className="input-avec-unite">
-              <input className="form-input" type="text" inputMode="decimal" placeholder={t('Dose')} value={form.dose_min} onChange={e => handleChange('dose_min', e.target.value)} />
-              <select className="form-select-unite" value={form.unite_dose} onChange={e => handleChange('unite_dose', e.target.value)}>
-                {UNITES_DOSE.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
-              </select>
-            </div>
-          ) : (
-            <div className="input-min-max">
-              <div className="input-avec-unite">
-                <input className="form-input" placeholder={t('Dose min')} type="text" inputMode="decimal" value={form.dose_min} onChange={e => handleChange('dose_min', e.target.value)} />
-                <select className="form-select-unite" value={form.unite_dose} onChange={e => handleChange('unite_dose', e.target.value)}>
-                  {UNITES_DOSE.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
-                </select>
-              </div>
-              <div className="input-avec-unite">
-                <input className="form-input" placeholder={t('Dose max')} type="text" inputMode="decimal" value={form.dose_max} onChange={e => handleChange('dose_max', e.target.value)} />
-                <span className="unite-fixe">{chiffres(form.unite_dose)}</span>
-              </div>
-            </div>
+        ) : (
+          <div className="medf-grille">
+            {champUnite({ id: 'medf-dose-min', label: t('Dose min'), requis: true, valeur: form.dose_min, champ: 'dose_min', unites: UNITES_DOSE, champUnite: 'unite_dose' })}
+            {champUnite({ id: 'medf-dose-max', label: t('Dose max'), valeur: form.dose_max, champ: 'dose_max', uniteFixe: form.unite_dose })}
+            {champConcentration}
+          </div>
+        )}
+      </section>
+
+      {/* ─── VOIES ─── */}
+      <section className="medf-section">
+        <div className="medf-section-entete">
+          <h2>{t('Voies d\'administration')}</h2>
+          {form.voies_admin.length > 0 && (
+            <span className="medf-section-note">{tn(form.voies_admin.length, '{n} choisie', '{n} choisies')}</span>
           )}
         </div>
-
-        {/* CONCENTRATION */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Concentration *')}</label>
-          <div className="input-avec-unite">
-            <input className="form-input" type="text" inputMode="decimal" placeholder={t('Concentration')} value={form.concentration} onChange={e => handleChange('concentration', e.target.value)} />
-            <select className="form-select-unite" value={form.unite_concentration} onChange={e => handleChange('unite_concentration', e.target.value)}>
-              {UNITES_CONC.map(u => <option key={u} value={u}>{chiffres(u)}</option>)}
-            </select>
-          </div>
+        <div className="medf-puces">
+          {voiesVisibles.map(puceVoie)}
+          {!voiesOuvertes && (
+            <button type="button" className="medf-lien" onClick={() => setVoiesOuvertes(true)}>
+              <i className="ti ti-plus" aria-hidden="true"></i>
+              {tn(autresVoies.length, '{n} autre voie', '{n} autres voies')}
+            </button>
+          )}
         </div>
+        {voiesOuvertes && (
+          <>
+            <div className="medf-puces medf-puces--autres">
+              {autresVoies.map(puceVoie)}
+            </div>
+            <button type="button" className="medf-lien" onClick={() => setVoiesOuvertes(false)}>
+              <i className="ti ti-chevron-up" aria-hidden="true"></i>
+              {t('Moins de voies')}
+            </button>
+          </>
+        )}
+      </section>
 
-        {/* VOIES */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Voies d\'administration')}</label>
-          <div className="voies-liste">
-            {VOIES.map(voie => (
-              <label key={voie} className="voie-item">
-                <span>{t(voie)}</span>
-                <input type="checkbox" checked={form.voies_admin.includes(voie)} onChange={() => toggleVoie(voie)} />
-              </label>
-            ))}
-          </div>
+      {/* ─── INFORMATIONS CLINIQUES ─── */}
+      <section className="medf-section">
+        <div className="medf-section-entete">
+          <h2>{t('Informations cliniques')}</h2>
+          <span className="medf-section-note">{t('Facultatif')}</span>
         </div>
-
-        {/* INTERACTIONS */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Interactions médicamenteuses')}</label>
-          <textarea className="form-textarea" placeholder={t('Interactions...')} value={form.interactions} onChange={e => handleChange('interactions', e.target.value)} rows={4} />
+        <div className="medf-infos">
+          {INFOS.map(info => {
+            const ouvert = infoOuverte === info.champ
+            const texte = form[info.champ].trim()
+            return (
+              <div key={info.champ} className={`medf-info${ouvert ? ' ouvert' : ''}`}>
+                <button
+                  type="button"
+                  className="medf-info-entete"
+                  aria-expanded={ouvert}
+                  aria-controls={`medf-${info.champ}`}
+                  onClick={() => setInfoOuverte(ouvert ? null : info.champ)}
+                >
+                  <span className="medf-info-titre">
+                    {t(info.label)}
+                    {texte && !ouvert && <span className="medf-info-apercu">{texte}</span>}
+                  </span>
+                  {ouvert || texte
+                    ? <i className={`ti ti-chevron-${ouvert ? 'up' : 'down'}`} aria-hidden="true"></i>
+                    : <span className="medf-info-ajouter"><i className="ti ti-plus" aria-hidden="true"></i>{t('Ajouter')}</span>}
+                </button>
+                {ouvert && (
+                  <textarea
+                    id={`medf-${info.champ}`}
+                    className="medf-info-texte"
+                    aria-label={t(info.label)}
+                    placeholder={t(info.placeholder)}
+                    value={form[info.champ]}
+                    onChange={e => handleChange(info.champ, e.target.value)}
+                    rows={3}
+                    autoFocus
+                  />
+                )}
+              </div>
+            )
+          })}
         </div>
+      </section>
 
-        {/* EFFETS SECONDAIRES */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Effets secondaires')}</label>
-          <textarea className="form-textarea" placeholder={t('Effets secondaires...')} value={form.effets_secondaires} onChange={e => handleChange('effets_secondaires', e.target.value)} rows={4} />
-        </div>
-
-        {/* CONTRE INDICATIONS */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Contre-indications et précautions')}</label>
-          <textarea className="form-textarea" placeholder={t('Contre-indications...')} value={form.contre_indications} onChange={e => handleChange('contre_indications', e.target.value)} rows={4} />
-        </div>
-
-        {/* NOTES */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Notes')}</label>
-          <textarea className="form-textarea" placeholder={t('Notes...')} value={form.notes} onChange={e => handleChange('notes', e.target.value)} rows={4} />
-        </div>
-
-        {erreur && <div className="form-erreur">{erreur}</div>}
-
-        <button className="btn-sauvegarder" onClick={sauvegarder} disabled={sauvegarde}>
-          {sauvegarde ? t('Sauvegarde...') : t('Ajouter')}
+      {/* ─── ENREGISTRER ─── */}
+      <div className="medf-barre">
+        {erreur && <div className="form-erreur" role="alert">{erreur}</div>}
+        <button type="button" className="medf-enregistrer" onClick={sauvegarder} disabled={sauvegarde}>
+          {sauvegarde ? t('Sauvegarde...') : t('Ajouter le médicament')}
         </button>
-
       </div>
 
-      {/* POPUP ESPÈCES */}
+      {tiroirCategorie && (
+        <TiroirListe
+          titre={t('Choisir une catégorie')}
+          groupes={GROUPES_CATEGORIES.map(g => ({
+            titre: t(g.titre),
+            items: g.categories.map(c => ({ id: c, label: t(c) })),
+          }))}
+          estChoisi={c => form.categorie === c}
+          onChange={c => handleChange('categorie', c)}
+          onFermer={() => setTiroirCategorie(false)}
+        />
+      )}
+
       {popupEspece && (
-        <div className="popup-overlay" onClick={() => setPopupEspece(false)}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <div className="popup-header">
-              <span>{t('Choisir une ou plusieurs espèce(s)')}</span>
-              <button className="popup-close" onClick={() => setPopupEspece(false)}>✕</button>
-            </div>
-            <div className="popup-especes">
-              {[
-  { id: 'chien',        label: 'Chien',              icone: '/icone-chien.svg' },
-  { id: 'chat',         label: 'Chat',               icone: '/icone-chat.svg' },
-  { id: 'cheval',       label: 'Cheval',             icone: '/icone-cheval.svg' },
-  { id: 'vache',        label: 'Vache',              icone: '/icone-vache.svg' },
-  { id: 'mouton',       label: 'Mouton',             icone: '/icone-mouton.svg' },
-  { id: 'lama',         label: 'Lama',               icone: '/icone-lama.svg' },
-  { id: 'chevre',       label: 'Chèvre',             icone: '/icone-chevre.svg' },
-  { id: 'cochon',       label: 'Cochon',             icone: '/icone-cochon.svg' },
-  { id: 'lapin',        label: 'Lapin',              icone: '/icone-lapin.svg' },
-  { id: 'furet',        label: 'Furet',              icone: '/icone-furet.svg', ratio: 38 / 30 },
-  { id: 'oiseau',       label: 'Oiseau',            icone: '/icone-oiseau.svg' },
-  { id: 'serpent',      label: 'Serpent',            icone: '/icone-serpent.svg' },
-  { id: 'lezard',       label: 'Lézard',             icone: '/icone-lezard.svg' },
-  { id: 'tortue',       label: 'Tortue',             icone: '/icone-tortue.svg' },
-  { id: 'poisson',      label: 'Poisson',           icone: '/icone-poisson.svg' },
-  { id: 'amphibien',    label: 'Amphibien',         icone: '/icone-grenouille.svg' },
-  { id: 'rongeur',      label: 'Rongeur',           icone: '/icone-rongeurs.svg' },
-  { id: 'chinchilla',   label: 'Chinchilla',         icone: '/icone-chinchilla.svg' },
-  { id: 'cobaye',       label: 'Cochon d\'Inde',     icone: '/icone-cobaye.svg' },
-  { id: 'herisson',     label: 'Hérisson',           icone: '/icone-herisson.svg' },
-].map(esp => (
-  <label key={esp.id} className="popup-espece-item">
-    <input type="checkbox" checked={form.especes.includes(esp.id)} onChange={() => toggleEspece(esp.id)} />
-    {esp.icone
-      ? <img src={esp.icone} alt={t(esp.label)} className="espece-icone-popup" style={esp.ratio ? { width: 28 * esp.ratio } : undefined} />
-      : <div className="espece-icone-popup espece-icone-placeholder"></div>
-    }
-    <span>{t(esp.label)}</span>
-  </label>
-))}
-            </div>
-            <button className="btn-sauvegarder" onClick={() => setPopupEspece(false)}>{t('Confirmer')}</button>
-          </div>
-        </div>
+        <TiroirEspeces
+          multiple
+          titre={t('Choisir une ou plusieurs espèce(s)')}
+          options={ESPECES_FORMULAIRE}
+          valeur={form.especes}
+          onChange={toggleEspece}
+          onFermer={() => setPopupEspece(false)}
+        />
       )}
 
     </div>

@@ -11,27 +11,10 @@ import {
 } from '../lib/pdfadjuvet'
 import { t, tn, enAnglais, locale, chiffres } from '../lib/i18n'
 import SelecteurEspece from '../components/SelecteurEspece'
+import TiroirEspeces from '../components/TiroirEspeces'
 
-const ESPECES = [
-  { id: 'chien',        label: t('Chien'),              icone: '/icone-chien.svg' },
-  { id: 'chat',         label: t('Chat'),               icone: '/icone-chat.svg' },
-  { id: 'cheval',       label: t('Cheval'),             icone: '/icone-cheval.png' },
-  { id: 'vache',        label: t('Vache'),              icone: '/icone-vache.png' },
-  { id: 'mouton',       label: t('Mouton'),             icone: '/icone-mouton.png' },
-  { id: 'lama',         label: t('Lama'),               icone: '/icone-lama.png' },
-  { id: 'lapin',        label: t('Lapin'),              icone: '/icone-lapin.png' },
-  { id: 'furet',        label: t('Furet'),              icone: '/icone-furet.png' },
-  { id: 'oiseau',       label: t('Oiseau'),             icone: '/icone-oiseau.png' },
-  { id: 'serpent',      label: t('Serpent'),            icone: '/icone-serpent.png' },
-  { id: 'lezard',       label: t('Lézard'),             icone: '/icone-lezard.png' },
-  { id: 'tortue',       label: t('Tortue'),             icone: '/icone-tortue.png' },
-  { id: 'poisson',      label: t('Poisson'),            icone: '/icone-poisson.png' },
-  { id: 'amphibien',    label: t('Amphibien'),          icone: '/icone-grenouille.png' },
-  { id: 'rongeur',      label: t('Rongeur'),            icone: '/icone-rongeurs.png' },
-  { id: 'chinchilla',   label: t('Chinchilla'),         icone: '/icone-chinchilla.png' },
-  { id: 'cobaye',       label: t('Cochon d\'Inde'),      icone: '/icone-cobaye.png' },
-  { id: 'herisson',     label: t('Hérisson'),           icone: '/icone-herisson.png' },
-]
+const ESPECES = ['chien', 'chat', 'cheval', 'vache', 'mouton', 'lama', 'lapin', 'furet', 'oiseau', 'serpent', 'lezard', 'tortue', 'poisson', 'amphibien', 'rongeur', 'chinchilla', 'cobaye', 'herisson']
+  .map(id => ({ id, ...ESPECES_CONFIG[id] }))
 
 const MUQUEUSES_OPTIONS = ['Roses', 'Pâles', 'Congestives', 'Cyanotiques']
 const ASA_OPTIONS = ['I', 'II', 'III', 'IV', 'V']
@@ -2107,24 +2090,12 @@ export default function ChirurgieMonitoring() {
 
         {/* Popup espèce */}
         {popupEspece && (
-          <div className="popup-overlay" onClick={() => setPopupEspece(false)}>
-            <div className="popup-card" onClick={e => e.stopPropagation()}>
-              <div className="popup-header">
-                <span>{t('Choisir une espèce')}</span>
-                <button className="popup-close" onClick={() => setPopupEspece(false)}>✕</button>
-              </div>
-              <div className="popup-especes">
-                {ESPECES.map(esp => (
-                  <label key={esp.id} className="popup-espece-item">
-                    <input type="radio" checked={form.espece === esp.id} onChange={() => { modifierChamp('espece', esp.id); setPopupEspece(false) }} />
-                    <img src={esp.icone} alt={esp.label} className="espece-icone-popup" />
-                    <span>{esp.label}</span>
-                  </label>
-                ))}
-              </div>
-              <button className="btn-sauvegarder" onClick={() => setPopupEspece(false)}>{t('Confirmer')}</button>
-            </div>
-          </div>
+          <TiroirEspeces
+            options={ESPECES}
+            valeur={form.espece}
+            onChange={id => modifierChamp('espece', id)}
+            onFermer={() => setPopupEspece(false)}
+          />
         )}
 
         {/* Popup éléments obligatoires manquants */}

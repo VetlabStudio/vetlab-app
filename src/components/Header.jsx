@@ -14,6 +14,8 @@ export default function Header() {
 
   const titre = titreCustom || titrePage(location.pathname)
 
+  // Formulaires qui se ferment avec un X plutôt qu'une flèche de retour.
+  const fermeture = ['/drogues/ajouter'].includes(location.pathname)
   const pagesMenu = ['/sources-references', '/disclaimer', '/politique-confidentialite', '/termes-services', '/aide', '/profil', '/abonnement']
   const retour = () => {
     demanderConfirmation(() => {
@@ -25,8 +27,8 @@ export default function Header() {
 
   return (
     <header className="header">
-      <button className="header-back" onClick={retour} aria-label={t('Retour')}>
-        <i className="ti ti-arrow-left" aria-hidden="true"></i>
+      <button className="header-back" onClick={retour} aria-label={fermeture ? t('Fermer') : t('Retour')}>
+        <i className={`ti ${fermeture ? 'ti-x' : 'ti-arrow-left'}`} aria-hidden="true"></i>
       </button>
       <h1 className="header-titre">{titre}</h1>
     </header>

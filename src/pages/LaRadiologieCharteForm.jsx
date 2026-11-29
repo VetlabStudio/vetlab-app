@@ -6,6 +6,7 @@ import { traduireErreur } from '../lib/messagesErreur'
 import { regions, qualiteOptions } from '../data/charteRadioOptions'
 import { ESPECES_CONFIG } from '../data/especes'
 import { t } from '../lib/i18n'
+import TiroirEspeces from '../components/TiroirEspeces'
 
 const FORM_VIDE = {
   espece: '',
@@ -260,30 +261,12 @@ export default function LaRadiologieCharteForm() {
 
       {/* ─── POPUP AUTRES ESPÈCES ────────────── */}
       {popupEspece && (
-        <div className="popup-overlay" onClick={() => setPopupEspece(false)}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <div className="popup-header">
-              <span>{t('Choisir une espèce')}</span>
-              <button className="popup-close" onClick={() => setPopupEspece(false)}>✕</button>
-            </div>
-            <div className="popup-especes">
-              {ESPECES_AUTRES.map(esp => {
-                const config = ESPECES_CONFIG[esp]
-                return (
-                  <label key={esp} className="popup-espece-item">
-                    <input
-                      type="checkbox"
-                      checked={form.espece === esp}
-                      onChange={() => { handleChange('espece', esp); setPopupEspece(false) }}
-                    />
-                    <img src={config.icone} alt={config.label} className="espece-icone-popup" />
-                    <span>{config.label}</span>
-                  </label>
-                )
-              })}
-            </div>
-          </div>
-        </div>
+        <TiroirEspeces
+          options={ESPECES_AUTRES.map(id => ({ id, ...ESPECES_CONFIG[id] }))}
+          valeur={form.espece}
+          onChange={id => handleChange('espece', id)}
+          onFermer={() => setPopupEspece(false)}
+        />
       )}
     </div>
   )

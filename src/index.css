@@ -2175,27 +2175,107 @@ select.form-input {
   margin-bottom: 0;
 }
 
-.popup-especes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+/* Tiroirs (Tiroir, TiroirEspeces, TiroirListe) */
+
+.fluido-sheet.tiroir-especes {
+  gap: 12px;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
 
-.popup-espece-item {
+.tiroir-entete {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  font-size: 14px;
-  font-weight: 500;
+}
+
+.tiroir-entete h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tiroir-fermer {
+  background: none;
+  border: none;
+  padding: 4px;
+  font-size: 22px;
+  line-height: 1;
   color: var(--text-primary);
   cursor: pointer;
 }
 
-.popup-espece-item input[type="checkbox"] {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--primary);
+.tiroir-especes-groupe {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tiroir-especes-groupe h3 {
+  margin: 0 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-hint);
+}
+
+.tiroir-especes-grille {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+
+.tiroir-espece {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 10px;
+  background: none;
+  border: none;
+  border-radius: 10px;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: left;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+
+.tiroir-espece img {
+  flex-shrink: 0;
+  width: 24px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.tiroir-espece-nom {
+  flex: 1;
+  min-width: 0;
+}
+
+.tiroir-espece .ti-check {
+  flex-shrink: 0;
+  font-size: 17px;
+}
+
+.tiroir-espece.actif {
+  background: rgba(33, 48, 88, 0.08);
+  font-weight: 700;
+}
+
+.tiroir-espece:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.tiroir-especes-confirmer {
+  margin-top: 4px;
 }
 
 /* Champ espèce dans le formulaire */
@@ -13326,3 +13406,367 @@ button.perso-etape-num { cursor: pointer; }
   background: #FBEDE3; font-size: 13px; color: #8A4A1F;
 }
 .dil-erreur .ti { flex-shrink: 0; margin-top: 1px; font-size: 16px; }
+
+/* ─── AJOUTER UN MÉDICAMENT (medf) ─────────────── */
+
+.medf-page {
+  --medf-violet: #5E4BB0;
+  --medf-champ: #F8F7FD;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 16px 16px calc(var(--fluido-nav-h) + 96px);
+  background: var(--bg);
+}
+
+.medf-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.medf-section-entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.medf-section-entete h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.medf-section-note {
+  font-size: 12px;
+  color: var(--text-hint);
+}
+
+.medf-requis {
+  color: var(--accent-red);
+}
+
+.medf-champ {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.medf-etiquette {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-hint);
+}
+
+.medf-saisie {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  background: var(--medf-champ);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: border-color 0.15s;
+}
+
+.medf-saisie:focus-within {
+  border-color: var(--primary);
+}
+
+.medf-saisie input,
+.medf-saisie select {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  background: none;
+  border: none;
+  outline: none;
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.medf-saisie--liste select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+.medf-saisie--liste > .ti {
+  position: absolute;
+  right: 12px;
+  font-size: 16px;
+  color: var(--text-hint);
+  pointer-events: none;
+}
+
+.medf-choix {
+  width: 100%;
+  padding: 0 36px 0 12px;
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.medf-choix-vide {
+  color: var(--text-hint);
+}
+
+.medf-unite,
+.medf-unite-fixe {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.medf-unite-fixe {
+  padding: 0 12px;
+  color: var(--text-hint);
+}
+
+.medf-unite select {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  padding: 0 26px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+  cursor: pointer;
+}
+
+.medf-unite .ti {
+  position: absolute;
+  right: 8px;
+  font-size: 14px;
+  color: var(--text-hint);
+  pointer-events: none;
+}
+
+.medf-grille {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.medf-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--accent-light);
+  border-radius: 12px;
+}
+
+.medf-segments button {
+  padding: 9px 8px;
+  background: none;
+  border: none;
+  border-radius: 9px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hint);
+  cursor: pointer;
+}
+
+.medf-segments button.actif {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(33, 48, 88, 0.12);
+}
+
+.medf-puces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.medf-puces--autres {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.medf-puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.medf-puce img {
+  width: 18px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.medf-puce.actif {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.medf-puce.actif img {
+  filter: brightness(0) invert(1);
+}
+
+.medf-puce--autres {
+  color: var(--text-hint);
+}
+
+.medf-puce--autres .ti {
+  font-size: 15px;
+}
+
+.medf-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 6px 4px;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--medf-violet);
+  cursor: pointer;
+}
+
+.medf-infos {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.medf-info + .medf-info {
+  border-top: 1px solid var(--border);
+}
+
+.medf-info-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.medf-info-titre {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.medf-info-apercu {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-hint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.medf-info-entete > .ti {
+  flex-shrink: 0;
+  font-size: 16px;
+  color: var(--text-hint);
+}
+
+.medf-info-ajouter {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--medf-violet);
+}
+
+.medf-info-texte {
+  display: block;
+  width: calc(100% - 28px);
+  margin: 0 14px 14px;
+  padding: 10px 12px;
+  background: var(--medf-champ);
+  border: 1px solid var(--medf-violet);
+  border-radius: 12px;
+  outline: none;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.medf-barre {
+  position: fixed;
+  bottom: var(--fluido-nav-h);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 600px;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  box-sizing: border-box;
+}
+
+.medf-enregistrer {
+  width: 100%;
+  padding: 14px;
+  background: var(--primary);
+  border: none;
+  border-radius: var(--radius-pill);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+}
+
+.medf-enregistrer:disabled {
+  opacity: 0.6;
+}

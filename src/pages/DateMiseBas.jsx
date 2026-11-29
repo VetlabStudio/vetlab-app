@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { t, locale } from '../lib/i18n'
+import TiroirEspeces from '../components/TiroirEspeces'
 
 const ESPECES = [
   { id: 'chien',   label: t('Chien'),   icone: '/icone-chien.svg' },
@@ -207,23 +208,12 @@ export default function DateMiseBas() {
       </div>
 
       {popupEspece && (
-        <div className="popup-overlay" onClick={() => setPopupEspece(false)}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <div className="popup-header">
-              <span>{t('Choisir une espèce')}</span>
-              <button className="popup-close" onClick={() => setPopupEspece(false)}>✕</button>
-            </div>
-            <div className="popup-especes">
-              {ESPECES.map(esp => (
-                <label key={esp.id} className="popup-espece-item">
-                  <input type="radio" checked={espece === esp.id} onChange={() => { setEspece(esp.id); setPopupEspece(false) }} />
-                  <img src={esp.icone} alt={esp.label} className="espece-icone-popup" />
-                  <span>{esp.label}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        </div>
+        <TiroirEspeces
+          options={ESPECES}
+          valeur={espece}
+          onChange={setEspece}
+          onFermer={() => setPopupEspece(false)}
+        />
       )}
 
     </div>
