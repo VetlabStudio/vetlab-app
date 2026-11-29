@@ -67,4 +67,6 @@ export default {
   "Animaux de ferme": "Farm animals",
   "Animaux exotiques": "Exotic animals",
   "Autres espèces": "Other species",
+  "Le favori n'a pas pu être retiré.": "The favourite could not be removed.",
+  "Touche l'étoile d'une fiche de médicament pour l'épingler ici.": "Tap the star on a drug page to pin it here.",
 }

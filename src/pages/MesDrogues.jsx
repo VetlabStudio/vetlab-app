@@ -1,13 +1,33 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import IconesEspeces from '../components/IconesEspeces'
-import MenuDeroulant from '../components/MenuDeroulant'
 import { useProfil } from '../context/ProfilContext'
 import BadgePro from '../components/BadgePro'
+import IconeElement from '../components/IconeElement'
 import { t } from '../lib/i18n'
-import { ESPECES_CONFIG } from '../data/especes'
+import { ESPECES_CONFIG, libelleEspeces } from '../data/especes'
 import { invaliderFavoris } from '../lib/favoris'
+
+/* Mes médicaments favoris (raccourci de Pharmacologie et de Calcul rapide).
+   Même présentation que l'onglet Favoris : sections par catégorie avec
+   leur nombre, une ligne par médicament avec ses espèces, étoile pour
+   retirer. Les espèces se filtrent avec des puces sur place.
+   La version personnalisée d'un médicament d'Adjuvet remplace l'originale. */
+
+function Etoile() {
+  // Même étoile pleine que EtoileFavori (la police d'icônes n'en a pas).
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <path
+        d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
 
 export default function MesDrogues() {
   const navigate = useNavigate()
@@ -15,6 +35,7 @@ export default function MesDrogues() {
   const [favoris, setFavoris] = useState([])
   const [loading, setLoading] = useState(true)
   const [especeFiltree, setEspeceFiltree] = useState('tous')
+  const [erreur, setErreur] = useState('')
 
   useEffect(() => {
     async function chargerFavoris() {
@@ -49,14 +70,16 @@ export default function MesDrogues() {
             : { data: [] },
         ])
 
+        // _favori : la ligne de la table favoris à retirer (l'original, même remplacé).
         const medsBaseAvecCustom = (meds || []).map(m => {
           const custom = (medsCustomBase || []).find(c => c.medicament_id === m.id)
-          return custom ? { ...custom, estCustom: true } : m
+          const favori = { medicament_id: m.id }
+          return custom ? { ...custom, estCustom: true, _favori: favori } : { ...m, _favori: favori }
         })
 
         setFavoris([
           ...medsBaseAvecCustom,
-          ...(medsCustom || []).map(m => ({ ...m, estCustom: true })),
+          ...(medsCustom || []).map(m => ({ ...m, estCustom: true, _favori: { custom_medicament_id: m.id } })),
         ].sort((a, b) => a.nom.localeCompare(b.nom)))
       } catch (err) {
         console.error('Erreur chargement favoris:', err)
@@ -67,24 +90,30 @@ export default function MesDrogues() {
     chargerFavoris()
   }, [estEquipe, teamId])
 
-  async function retirerFavori(e, medicamentId) {
-    e.stopPropagation()
+  async function retirerFavori(m) {
+    setErreur('')
     const { data: { user } } = await supabase.auth.getUser()
-    const m = favoris.find(f => f.id === medicamentId)
-    await supabase.from('favoris').delete()
-      .eq('user_id', user.id)
-      .eq(m?.estCustom ? 'custom_medicament_id' : 'medicament_id', medicamentId)
-    setFavoris(prev => prev.filter(m => m.id !== medicamentId))
+    const [colonne, id] = Object.entries(m._favori)[0]
+    const { error } = await supabase.from('favoris').delete().eq('user_id', user.id).eq(colonne, id)
+    if (error) { setErreur(t('Le favori n\'a pas pu être retiré.')); return }
+    setFavoris(prev => prev.filter(f => f !== m))
     invaliderFavoris()
   }
 
-  // Espèces disponibles dans les favoris
-  const especesDisponibles = ['tous', ...new Set(favoris.flatMap(m => m.especes || []))]
+  // Puces d'espèces : seulement celles présentes, avec leur nombre.
+  const ordreEspeces = Object.keys(ESPECES_CONFIG)
+  const especes = [...new Set(favoris.flatMap(m => m.especes || []))]
+    .filter(e => ESPECES_CONFIG[e])
+    .sort((a, b) => ordreEspeces.indexOf(a) - ordreEspeces.indexOf(b))
+  const puces = [
+    { id: 'tous', label: t('Toutes'), n: favoris.length },
+    ...especes.map(e => ({ id: e, label: ESPECES_CONFIG[e].label, n: favoris.filter(m => m.especes?.includes(e)).length })),
+  ]
+  const filtre = puces.some(p => p.id === especeFiltree) ? especeFiltree : 'tous'
 
-  // Filtrer par espèce
-  const favorisFiltres = especeFiltree === 'tous'
+  const favorisFiltres = filtre === 'tous'
     ? favoris
-    : favoris.filter(m => m.especes?.includes(especeFiltree))
+    : favoris.filter(m => m.especes?.includes(filtre))
 
   // Grouper par catégorie
   const parCategorie = favorisFiltres.reduce((acc, m) => {
@@ -97,95 +126,87 @@ export default function MesDrogues() {
   if (loading) return <div className="admin-loading">{t('Chargement...')}</div>
 
   return (
-    <div className="drogues-page">
+    <div className="fav-page">
 
       {!estPro && (
-        <div style={{
-          background: 'rgba(var(--accent-gold-rgb, 180,140,40), 0.1)',
-          border: '1px solid var(--accent-gold)',
-          borderRadius: 12,
-          padding: '14px 16px',
-          marginBottom: 16,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-        }}>
+        <div className="fav-pro">
           <BadgePro enLigne toujours />
-          <div style={{ flex: 1 }}>
-            <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 2px 0' }}>{t('Fonctionnalité Pro')}</p>
-            <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
-              {t('Le forfait Pro est requis pour mettre des médicaments en favoris.')}
-            </p>
-          </div>
-          <button
-            onClick={() => navigate('/abonnement')}
-            style={{
-              background: 'var(--primary)', color: '#fff', border: 'none',
-              borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 700,
-              cursor: 'pointer', flexShrink: 0,
-            }}
-          >
+          <p>{t('Le forfait Pro est requis pour mettre des médicaments en favoris.')}</p>
+          <button type="button" className="fav-pro-bouton" onClick={() => navigate('/abonnement')}>
             {t('S\'abonner')}
           </button>
         </div>
       )}
 
       {favoris.length === 0 ? (
-        <div className="mes-drogues-vide">
-          <i className="ti ti-star" style={{ fontSize: 40, color: 'var(--text-hint)' }}></i>
-          <p>{t('Aucun médicament en favori')}</p>
-          <p className="mes-drogues-vide-hint">
-            {t('Ajoutez des favoris en appuyant sur ★ dans les listes de médicaments.')}
-          </p>
+        <div className="fav-vide">
+          <i className="ti ti-star" aria-hidden="true"></i>
+          <p className="fav-vide-titre">{t('Aucun médicament en favori')}</p>
+          <p>{t('Touche l\'étoile d\'une fiche de médicament pour l\'épingler ici.')}</p>
+          <button type="button" className="fav-bouton" onClick={() => navigate('/recherche')}>
+            <i className="ti ti-search" aria-hidden="true"></i>
+            {t('Rechercher')}
+          </button>
         </div>
       ) : (
         <>
-          {/* ─── FILTRE ESPÈCE ─────────────────── */}
-          <div className="champ">
-            <MenuDeroulant
-              etiquette={t('Filtrer par espèce')}
-              valeur={especeFiltree}
-              onChange={setEspeceFiltree}
-              options={especesDisponibles.map(esp => ({
-                valeur: esp,
-                libelle: esp === 'tous' ? t('Toutes les espèces') : ESPECES_CONFIG[esp]?.label || esp,
-              }))}
-              icone={(
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-filter" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-              )}
-            />
-          </div>
-
-          {/* ─── LISTE ─────────────────────────── */}
-          {Object.entries(parCategorie).map(([categorie, meds]) => (
-            <div key={categorie} className="drogues-groupe">
-              <div className="drogues-sous-cat-titre">{t(categorie)}</div>
-              <div className="drogues-liste">
-                {meds.map(m => (
-                  <div
-                    key={m.id}
-                    className="drogue-item"
-                    onClick={() => navigate(`/drogues/fiche/${m.id}`)}
-                  >
-                    <button
-                      className="favori-btn actif"
-                      onClick={e => retirerFavori(e, m.id)}
-                    >
-                      ★
-                    </button>
-                    <div className="drogue-info">
-                      <span className="drogue-nom">{m.nom}</span>
-                      {m.sous_categories?.length > 0 && (
-                        <span className="drogue-sous-cat">{m.sous_categories.map(s => t(s)).join(', ')}</span>
-                      )}
-                    </div>
-                    <IconesEspeces especes={m.especes} taille={36} />
-                  </div>
-                ))}
-              </div>
+          {puces.length > 2 && (
+            <div className="nt-filtres" role="radiogroup" aria-label={t('Filtrer par espèce')}>
+              {puces.map(p => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={filtre === p.id}
+                  className={`nt-filtre${filtre === p.id ? ' actif' : ''}`}
+                  onClick={() => setEspeceFiltree(p.id)}
+                >
+                  <span>{p.label}</span>
+                  <span className="nt-filtre-compte">{p.n}</span>
+                </button>
+              ))}
             </div>
+          )}
+          {erreur && <p className="form-erreur" role="alert">{erreur}</p>}
+
+          {Object.entries(parCategorie).map(([categorie, meds]) => (
+            <section key={categorie} className="rech-groupe fav-groupe">
+              <div className="rech-groupe-entete">
+                <h2>{t(categorie)}</h2>
+                <span className="rech-type">{meds.length}</span>
+              </div>
+              <ul className="rech-liste">
+                {meds.map(m => (
+                  <li key={m.id} className="rech-ligne">
+                    <button type="button" className="rech-ligne-bouton" onClick={() => navigate(`/drogues/fiche/${m.id}`)}>
+                      <IconeElement element={{ type: 'medicament' }} />
+                      <span className="rech-ligne-texte">
+                        <span className="rech-ligne-texte fav-ligne-texte">
+                          <span className="rech-ligne-titre">{m.nom}</span>
+                          {m.especes?.length > 0 && (
+                            <span className="fav-espece" title={m.especes.map(x => ESPECES_CONFIG[x]?.label || x).join(', ')}>
+                              {libelleEspeces(m.especes)}
+                            </span>
+                          )}
+                        </span>
+                        {m.sous_categories?.length > 0 && (
+                          <span className="rech-ligne-detail">{m.sous_categories.map(s => t(s)).join(', ')}</span>
+                        )}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="etoile-favori actif"
+                      onClick={() => retirerFavori(m)}
+                      aria-label={`${t('Retirer des favoris')} : ${m.nom}`}
+                      title={t('Retirer des favoris')}
+                    >
+                      <Etoile />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
         </>
       )}

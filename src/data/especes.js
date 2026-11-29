@@ -22,3 +22,12 @@ export const ESPECES_CONFIG = {
   cobaye:     { icone: '/icone-cobaye.svg', label: t('Cochon d\'Inde') },
   herisson:   { icone: '/icone-herisson.svg', label: t('Hérisson') },
 }
+
+/* Espèces d'un médicament, pour l'étiquette à côté de son nom :
+   « Chien, Chat », ou « Lapin » pour une fiche d'exotique. Au-delà de
+   deux espèces : « Chien, Chat +2 ». */
+export function libelleEspeces(especes = []) {
+  const noms = especes.map(e => ESPECES_CONFIG[e]?.label || e)
+  if (noms.length <= 2) return noms.join(', ')
+  return `${noms.slice(0, 2).join(', ')} +${noms.length - 2}`
+}
