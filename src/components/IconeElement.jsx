@@ -9,7 +9,7 @@ const ICONES_TYPES = {
 }
 
 export default function IconeElement({ element, taille = 'normale' }) {
-  const consulte = element.type === 'protocole' || element.type === 'reference'
+  const consulte = ['protocole', 'reference', 'toxique'].includes(element.type)
   return (
     <span className={`icone-element icone-element--${taille}${consulte ? ' icone-element--consulte' : ''}`} aria-hidden="true">
       {element.icone

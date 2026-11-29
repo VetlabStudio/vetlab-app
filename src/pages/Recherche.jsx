@@ -12,7 +12,7 @@ import EtoileFavori from '../components/EtoileFavori'
 import IconeElement from '../components/IconeElement'
 import PopupPro from '../components/PopupPro'
 
-/* Recherche plein écran : outils, médicaments, protocoles et références.
+/* Recherche plein écran : outils, médicaments, toxiques, protocoles et références.
    Avant de taper : les 5 derniers éléments ouverts (lib/recents).
    La recherche ignore accents, majuscules et traits d'union. */
 
@@ -64,6 +64,21 @@ async function chargerCatalogue({ estEquipe, teamId }) {
   return donnees
 }
 
+/* Toxiques de la section Toxicologie : données chargées seulement quand
+   la recherche s'ouvre. Un résultat ouvre directement la fiche.
+   Pas d'étoile : la table des favoris ne prévoit pas encore ce type. */
+let toxiquesCache = null
+async function chargerToxiques() {
+  if (toxiquesCache) return toxiquesCache
+  const { tousLesToxiques, CATEGORIES_AGENTS } = await import('../data/toxicologie')
+  toxiquesCache = tousLesToxiques().map(x => ({
+    type: 'toxique', cle: x.slug, titre: x.titre, motsCles: x.nom, icone: '/toxico.svg', pro: true,
+    detail: t(CATEGORIES_AGENTS.find(c => c.id === x.agent)?.label || ''),
+    route: `/drogues/toxicologie?fiche=${encodeURIComponent(x.slug)}`,
+  }))
+  return toxiquesCache
+}
+
 const OUTILS_RECHERCHE = TOUS_OUTILS.map(o => ({ type: 'outil', cle: o.id, ...detailStatique('outil', o.id) }))
 
 function Ligne({ element, onOuvrir, droite }) {
@@ -87,11 +102,13 @@ export default function Recherche() {
   const recents = useRecents()
   const [texte, setTexte] = useState('')
   const [catalogue, setCatalogue] = useState(null)
+  const [toxiques, setToxiques] = useState(toxiquesCache)
   const [proOuvert, setProOuvert] = useState(false)
 
   useEffect(() => {
     let actif = true
     chargerCatalogue({ estEquipe, teamId }).then(c => { if (actif) setCatalogue(c) })
+    chargerToxiques().then(x => { if (actif) setToxiques(x) }).catch(() => { if (actif) setToxiques([]) })
     return () => { actif = false }
   }, [estEquipe, teamId])
 
@@ -100,14 +117,17 @@ export default function Recherche() {
 
   const groupes = useMemo(() => {
     if (!cleRecherche(recherche)) return []
-    const filtrer = liste => liste.filter(e => correspond(e.titre, recherche)).slice(0, MAX_PAR_GROUPE)
+    const filtrer = liste => liste
+      .filter(e => correspond(e.titre, recherche) || (e.motsCles && correspond(e.motsCles, recherche)))
+      .slice(0, MAX_PAR_GROUPE)
     return [
       { id: 'outil', titre: t('Outils'), elements: filtrer(OUTILS_RECHERCHE) },
       { id: 'medicament', titre: t('Médicaments'), elements: catalogue ? filtrer(catalogue.medicaments) : null },
+      { id: 'toxique', titre: t('Toxicologie'), elements: toxiques ? filtrer(toxiques) : null },
       { id: 'protocole', titre: t('Protocoles'), elements: catalogue ? filtrer(catalogue.protocoles) : null },
       { id: 'reference', titre: t('Références'), elements: filtrer(references) },
     ]
-  }, [recherche, catalogue, references])
+  }, [recherche, catalogue, references, toxiques])
 
   function ouvrir(element) {
     if (element.pro && !estPro) { setProOuvert(true); return }
@@ -176,7 +196,7 @@ export default function Recherche() {
                 key={`${e.type}:${e.cle}`}
                 element={e}
                 onOuvrir={ouvrir}
-                droite={<EtoileFavori element={e} titre={e.titre} />}
+                droite={e.type !== 'toxique' && <EtoileFavori element={e} titre={e.titre} />}
               />
             ))}
           </ul>
