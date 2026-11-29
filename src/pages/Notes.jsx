@@ -1,93 +1,49 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import AvisRenseignementsClients from '../components/AvisRenseignementsClients'
+import { t } from '../lib/i18n'
+import { correspond } from '../lib/recherche'
+import { couleursEtiquettes, couleurCoin, couleurTexte, nomEtiquette, dateRelative, PAPIER } from '../lib/notes'
+import EditeurNote from '../components/EditeurNote'
 
-const COULEURS = ['#F8F6B8', '#BBE6D5', '#BCAADC', '#B8D4F5', '#EDECE9', '#F5C9B8']
+/* Notes personnelles : recherche, filtres par étiquette (avec compteur),
+   grille décalée où chaque note prend la hauteur de son texte, la plus
+   récemment modifiée en premier. Cartes crème ; la couleur de
+   l'étiquette (lib/notes) est dans le coin plié et dans son nom. */
 
-const inputStyle = {
-  border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px',
-  fontSize: 14, background: 'var(--bg-secondary)', color: 'var(--text-primary)',
-  outline: 'none', width: '100%', boxSizing: 'border-box',
+const TOUTES = '__toutes'
+const SANS = '__sans'
+
+/* Grille décalée sur deux colonnes : chaque note va dans la colonne la
+   moins haute, ce qui garde l'ordre de lecture (gauche, droite, puis
+   en descendant) sans laisser de trou sous une note courte. */
+function hauteurEstimee(note) {
+  const titre = Math.ceil(((note.titre || '').length || 10) / 16)
+  const texte = Math.min(6, Math.ceil((note.contenu || '').length / 24))
+  return 50 + titre * 20 + texte * 18 + (nomEtiquette(note) ? 26 : 0)
 }
 
-function PopupForm({ titrePop, valeurs, setValeurs, onSauvegarder, onAnnuler, onSupprimer, labelBtn, categories, saving }) {
-  return (
-    <div className="popup-overlay" onClick={onAnnuler}>
-      <div className="popup-card" onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{titrePop}</p>
-          {onSupprimer && (
-            <button onClick={onSupprimer} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent-red)', fontSize: 18 }}>
-              <i className="ti ti-trash"></i>
-            </button>
-          )}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <input
-            placeholder="Titre (optionnel)"
-            value={valeurs.titre}
-            onChange={e => setValeurs(v => ({ ...v, titre: e.target.value }))}
-            style={inputStyle}
-          />
-          <textarea
-            placeholder="Contenu…"
-            value={valeurs.contenu}
-            onChange={e => setValeurs(v => ({ ...v, contenu: e.target.value }))}
-            rows={6}
-            style={{ ...inputStyle, resize: 'none', fontFamily: 'inherit' }}
-          />
-          <input
-            placeholder="Catégorie (optionnel, ex: Chirurgie, Urgence…)"
-            value={valeurs.categorie}
-            onChange={e => setValeurs(v => ({ ...v, categorie: e.target.value }))}
-            style={inputStyle}
-            list="notes-cats-list"
-          />
-          <datalist id="notes-cats-list">
-            {categories.filter(c => c !== 'Toutes').map(c => <option key={c} value={c} />)}
-          </datalist>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span style={{ fontSize: 12, color: 'var(--text-hint)' }}>Couleur :</span>
-            {COULEURS.map(c => (
-              <button key={c} onClick={() => setValeurs(v => ({ ...v, couleur: c }))} style={{
-                width: 24, height: 24, borderRadius: '50%', background: c, border: 'none', cursor: 'pointer',
-                outline: valeurs.couleur === c ? '2px solid var(--primary)' : 'none', outlineOffset: 2,
-              }} />
-            ))}
-          </div>
-        </div>
-        <div className="popup-actions-centrees" style={{ marginTop: 16 }}>
-          <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={onAnnuler}>Annuler</button>
-          <button
-            style={{
-              flex: 1, background: 'var(--primary)', color: '#fff', border: 'none',
-              borderRadius: 10, padding: '12px 0', fontSize: 14, fontWeight: 700,
-              cursor: (valeurs.contenu.trim() || valeurs.titre.trim()) ? 'pointer' : 'not-allowed',
-              opacity: (valeurs.contenu.trim() || valeurs.titre.trim()) ? 1 : 0.5,
-            }}
-            onClick={onSauvegarder}
-            disabled={(!valeurs.contenu.trim() && !valeurs.titre.trim()) || saving}
-          >
-            {saving ? '...' : labelBtn}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
+function enColonnes(notes) {
+  const colonnes = [[], []]
+  const hauteurs = [0, 0]
+  for (const n of notes) {
+    const c = hauteurs[0] <= hauteurs[1] ? 0 : 1
+    colonnes[c].push(n)
+    hauteurs[c] += hauteurEstimee(n)
+  }
+  return colonnes
 }
 
-export default function Notes() {
+export default function Notes({ noteInitiale = null }) {
+  const navigate = useNavigate()
   const [notes, setNotes] = useState([])
   const [loading, setLoading] = useState(true)
-  const [filtreCategorie, setFiltreCategorie] = useState('Toutes')
-  const [showForm, setShowForm] = useState(false)
-  const [noteActive, setNoteActive] = useState(null)
-  const [editForm, setEditForm] = useState(null)
-  const [confirmSupprimer, setConfirmSupprimer] = useState(null)
-  const [form, setForm] = useState({ titre: '', contenu: '', couleur: COULEURS[0], categorie: '' })
-  const [saving, setSaving] = useState(false)
+  const [recherche, setRecherche] = useState('')
+  const [filtre, setFiltre] = useState(TOUTES)
+  const [editeur, setEditeur] = useState(null) // { note } ; note null = nouvelle
 
   useEffect(() => {
+    let actif = true
     async function chargerNotes() {
       const { data: { user } } = await supabase.auth.getUser()
       const { data } = await supabase
@@ -95,155 +51,172 @@ export default function Notes() {
         .select('*')
         .eq('user_id', user.id)
         .order('updated_at', { ascending: false })
+      if (!actif) return
       setNotes(data || [])
       setLoading(false)
+      // Adresse /notes/:id : la note s'ouvre directement dans l'éditeur.
+      if (noteInitiale) {
+        const n = (data || []).find(x => x.id === noteInitiale)
+        if (n) setEditeur({ note: n })
+      }
     }
     chargerNotes()
-  }, [])
+    return () => { actif = false }
+  }, [noteInitiale])
 
-  async function creerNote() {
-    if (!form.contenu.trim() && !form.titre.trim()) return
-    setSaving(true)
-    const { data: { user } } = await supabase.auth.getUser()
-    const { data } = await supabase.from('notes').insert({
-      user_id: user.id,
-      titre: form.titre.trim() || null,
-      contenu: form.contenu.trim(),
-      couleur: form.couleur,
-      categorie: form.categorie.trim() || null,
-    }).select().single()
-    if (data) setNotes(prev => [data, ...prev])
-    setForm({ titre: '', contenu: '', couleur: COULEURS[0], categorie: '' })
-    setShowForm(false)
-    setSaving(false)
+  const carte = useMemo(() => couleursEtiquettes(notes), [notes])
+
+  // Étiquettes avec leur nombre de notes, les plus utilisées d'abord.
+  const etiquettes = useMemo(() => {
+    const compte = new Map()
+    for (const n of notes) {
+      const nom = nomEtiquette(n)
+      if (nom) compte.set(nom, (compte.get(nom) || 0) + 1)
+    }
+    return [...compte].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([nom, n]) => ({ nom, n }))
+  }, [notes])
+  const sansEtiquette = notes.filter(n => !nomEtiquette(n)).length
+
+  const filtreValide = filtre === TOUTES || (filtre === SANS ? sansEtiquette > 0 : etiquettes.some(e => e.nom === filtre))
+  const filtreActif = filtreValide ? filtre : TOUTES
+  const visibles = notes.filter(n => {
+    const nom = nomEtiquette(n)
+    if (filtreActif === SANS && nom) return false
+    if (filtreActif !== TOUTES && filtreActif !== SANS && nom !== filtreActif) return false
+    if (!recherche.trim()) return true
+    return correspond(n.titre, recherche) || correspond(n.contenu, recherche) || correspond(nom, recherche)
+  })
+  const colonnes = enColonnes(visibles)
+
+  function fermerEditeur() {
+    setEditeur(null)
+    if (noteInitiale) navigate('/notes', { replace: true })
   }
 
-  function ouvrirEdit(note) {
-    setNoteActive(note)
-    setEditForm({ titre: note.titre || '', contenu: note.contenu || '', couleur: note.couleur || COULEURS[0], categorie: note.categorie || '' })
+  async function enregistrer(valeurs) {
+    const maintenant = new Date().toISOString()
+    if (editeur.note) {
+      const { data, error } = await supabase.from('notes')
+        .update({ ...valeurs, updated_at: maintenant })
+        .eq('id', editeur.note.id)
+        .select().single()
+      if (error) return false
+      setNotes(prev => [data, ...prev.filter(n => n.id !== data.id)])
+    } else {
+      const { data: { user } } = await supabase.auth.getUser()
+      const { data, error } = await supabase.from('notes')
+        .insert({ user_id: user.id, ...valeurs })
+        .select().single()
+      if (error) return false
+      setNotes(prev => [data, ...prev])
+    }
+    fermerEditeur()
+    return true
   }
 
-  async function sauvegarderEdit() {
-    setSaving(true)
-    await supabase.from('notes').update({
-      titre: editForm.titre.trim() || null,
-      contenu: editForm.contenu.trim(),
-      couleur: editForm.couleur,
-      categorie: editForm.categorie.trim() || null,
-      updated_at: new Date().toISOString(),
-    }).eq('id', noteActive.id)
-    setNotes(prev => prev.map(n => n.id === noteActive.id ? { ...n, ...editForm } : n))
-    setNoteActive(null)
-    setEditForm(null)
-    setSaving(false)
+  async function supprimer() {
+    const { error } = await supabase.from('notes').delete().eq('id', editeur.note.id)
+    if (error) return false
+    setNotes(prev => prev.filter(n => n.id !== editeur.note.id))
+    fermerEditeur()
+    return true
   }
 
-  async function supprimerNote(id) {
-    await supabase.from('notes').delete().eq('id', id)
-    setNotes(prev => prev.filter(n => n.id !== id))
-    setConfirmSupprimer(null)
-    setNoteActive(null)
-    setEditForm(null)
-  }
+  if (loading) return <div className="admin-loading">{t('Chargement...')}</div>
 
-  if (loading) return <div className="admin-loading">Chargement...</div>
-
-  const categories = ['Toutes', ...new Set(notes.map(n => n.categorie).filter(Boolean)).values()]
-  const notesFiltrees = filtreCategorie === 'Toutes' ? notes : notes.filter(n => n.categorie === filtreCategorie)
+  const puces = [
+    { id: TOUTES, label: t('Toutes'), n: notes.length },
+    ...etiquettes.map(e => ({ id: e.nom, label: e.nom, n: e.n, couleur: carte.get(e.nom) })),
+    ...(sansEtiquette && etiquettes.length ? [{ id: SANS, label: t('Sans étiquette'), n: sansEtiquette, couleur: PAPIER }] : []),
+  ]
 
   return (
-    <div className="notes-page">
+    <div className="nt-page">
+      {notes.length > 0 && (
+        <>
+          <label className="nt-recherche">
+            <i className="ti ti-search" aria-hidden="true"></i>
+            <input
+              type="search"
+              value={recherche}
+              onChange={e => setRecherche(e.target.value)}
+              placeholder={t('Rechercher dans tes notes')}
+              aria-label={t('Rechercher dans tes notes')}
+            />
+          </label>
 
-      <AvisRenseignementsClients />
-
-      {categories.length > 1 && (
-        <div className="notes-filtres">
-          {categories.map(c => (
-            <button
-              key={c}
-              className={`notes-filtre-chip ${filtreCategorie === c ? 'active' : ''}`}
-              onClick={() => setFiltreCategorie(c)}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
+          {puces.length > 1 && (
+            <div className="nt-filtres" role="radiogroup" aria-label={t('Filtrer par étiquette')}>
+              {puces.map(p => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={filtreActif === p.id}
+                  className={`nt-filtre${filtreActif === p.id ? ' actif' : ''}`}
+                  onClick={() => setFiltre(p.id)}
+                >
+                  {p.couleur && <span className="nt-point" style={{ background: p.couleur }} aria-hidden="true"></span>}
+                  <span>{p.label}</span>
+                  <span className="nt-filtre-compte">{p.n}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {notes.length === 0 ? (
-        <div className="mes-drogues-vide">
-          <i className="ti ti-notes" style={{ fontSize: 40, color: 'var(--text-hint)' }}></i>
-          <p>Aucune note</p>
-          <p className="mes-drogues-vide-hint">Appuyez sur + pour créer votre première note.</p>
+        <div className="nt-vide">
+          <i className="ti ti-notes" aria-hidden="true"></i>
+          <p className="nt-vide-titre">{t('Aucune note pour l\'instant')}</p>
+          <p>{t('Touche « Nouvelle note » pour écrire ta première note.')}</p>
         </div>
-      ) : notesFiltrees.length === 0 ? (
-        <p className="admin-vide">Aucune note dans cette catégorie.</p>
+      ) : visibles.length === 0 ? (
+        <p className="nt-aucune">{t('Aucune note ne correspond à ta recherche.')}</p>
       ) : (
-        <div className="notes-grille">
-          {notesFiltrees.map(note => (
-            <div
-              key={note.id}
-              className="note-tuile"
-              style={{ background: note.couleur || '#FFF9C4', cursor: 'pointer' }}
-              onClick={() => ouvrirEdit(note)}
-            >
-              <div className="note-tuile-header">
-                <h3 className="note-tuile-titre">{note.titre || '(sans titre)'}</h3>
-              </div>
-              {note.categorie && <span className="note-tuile-categorie">{note.categorie}</span>}
-              <p className="note-tuile-apercu">
-                {note.contenu?.length > 80 ? note.contenu.slice(0, 80) + '...' : note.contenu}
-              </p>
+        <div className="nt-grille">
+          {colonnes.map((col, i) => (
+            <div key={i} className="nt-colonne">
+              {col.map(note => {
+                const nom = nomEtiquette(note)
+                const coin = couleurCoin(note, carte)
+                return (
+                  <button
+                    key={note.id}
+                    type="button"
+                    className={`nt-carte${coin ? ' nt-carte--coin' : ''}`}
+                    style={coin ? { '--nt-coin': coin } : undefined}
+                    onClick={() => setEditeur({ note })}
+                  >
+                    <span className={`nt-carte-titre${note.titre ? '' : ' nt-carte-titre--vide'}`}>{note.titre || t('Sans titre')}</span>
+                    {nom && <span className="nt-carte-etiquette" style={{ color: couleurTexte(coin) }}>{nom}</span>}
+                    {note.contenu && <span className="nt-carte-texte">{note.contenu}</span>}
+                    <span className="nt-carte-date">{dateRelative(note.updated_at || note.created_at)}</span>
+                  </button>
+                )
+              })}
             </div>
           ))}
         </div>
       )}
 
-      <button className="btn-fab" onClick={() => setShowForm(true)}>+</button>
+      <button type="button" className="nt-nouvelle" onClick={() => setEditeur({ note: null })}>
+        <i className="ti ti-plus" aria-hidden="true"></i>
+        {t('Nouvelle note')}
+      </button>
 
-      {showForm && (
-        <PopupForm
-          titrePop="Nouvelle note"
-          valeurs={form}
-          setValeurs={setForm}
-          onSauvegarder={creerNote}
-          onAnnuler={() => setShowForm(false)}
-          labelBtn="Créer"
-          categories={categories}
-          saving={saving}
+      {editeur && (
+        <EditeurNote
+          key={editeur.note?.id || 'nouvelle'}
+          note={editeur.note}
+          etiquettes={etiquettes.map(e => e.nom)}
+          carte={carte}
+          onFermer={fermerEditeur}
+          onEnregistrer={enregistrer}
+          onSupprimer={supprimer}
         />
       )}
-
-      {noteActive && editForm && (
-        <PopupForm
-          titrePop="Modifier la note"
-          valeurs={editForm}
-          setValeurs={setEditForm}
-          onSauvegarder={sauvegarderEdit}
-          onAnnuler={() => { setNoteActive(null); setEditForm(null) }}
-          onSupprimer={() => setConfirmSupprimer(noteActive.id)}
-          labelBtn="Sauvegarder"
-          categories={categories}
-          saving={saving}
-        />
-      )}
-
-      {confirmSupprimer && (
-        <div className="popup-overlay" onClick={() => setConfirmSupprimer(null)}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
-              <i className="ti ti-trash" style={{ fontSize: 40, color: 'var(--accent-red)', marginBottom: 12, display: 'block' }}></i>
-              <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>Supprimer cette note?</p>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Cette action est irréversible.</p>
-            </div>
-            <div className="popup-actions-centrees">
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => setConfirmSupprimer(null)}>Annuler</button>
-              <button className="btn-supprimer-medicament" style={{ flex: 1 }} onClick={() => supprimerNote(confirmSupprimer)}>Supprimer</button>
-            </div>
-          </div>
-        </div>
-      )}
-
     </div>
   )
 }

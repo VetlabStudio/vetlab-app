@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useProfil } from '../context/ProfilContext'
 import { t } from '../lib/i18n'
 import { useFavoris, reordonnerFavoris } from '../lib/favoris'
+import { ESPECES_CONFIG } from '../data/especes'
 import EtoileFavori from '../components/EtoileFavori'
 import IconeElement from '../components/IconeElement'
 import PopupPro from '../components/PopupPro'
@@ -12,6 +13,15 @@ import PopupPro from '../components/PopupPro'
    (8 au plus, dans l'ordre des sections) ; les médicaments, ici seulement.
    « Réordonner » déplace avec des flèches à l'intérieur de chaque
    catégorie ; l'ordre est enregistré avec « Terminé ». */
+
+/* Espèces d'un médicament, pour l'étiquette à côté de son nom :
+   « Chien, Chat », ou « Lapin » pour une fiche d'exotique. Au-delà de
+   deux espèces : « Chien, Chat +2 ». */
+function libelleEspeces(especes = []) {
+  const noms = especes.map(e => ESPECES_CONFIG[e]?.label || e)
+  if (noms.length <= 2) return noms.join(', ')
+  return `${noms.slice(0, 2).join(', ')} +${noms.length - 2}`
+}
 
 const CATEGORIES = [
   { type: 'outil',      titre: t('Outils') },
@@ -97,8 +107,13 @@ export default function Favoris() {
                   <li key={e.cle} className="rech-ligne">
                     <button type="button" className="rech-ligne-bouton" onClick={() => !enReordre && ouvrir(e)} disabled={enReordre}>
                       <IconeElement element={e} />
-                      <span className="rech-ligne-texte">
+                      <span className="rech-ligne-texte fav-ligne-texte">
                         <span className="rech-ligne-titre">{e.titre}</span>
+                        {e.type === 'medicament' && e.especes?.length > 0 && (
+                          <span className="fav-espece" title={e.especes.map(x => ESPECES_CONFIG[x]?.label || x).join(', ')}>
+                            {libelleEspeces(e.especes)}
+                          </span>
+                        )}
                       </span>
                     </button>
                     {enReordre ? (

@@ -155,24 +155,30 @@ export default function Accueil() {
       <section className="accueil-v2-section">
         <div className="acc-section-entete">
           <h2 className="accueil-v2-titre-section">{t('Outils et pages en favoris')}</h2>
-          {favoris.length > 0 && (
-            <button type="button" className="acc-lien" onClick={() => navigate('/favoris')}>{t('Modifier')}</button>
-          )}
+          <div className="acc-liens">
+            {favoris.length < MAX_FAVORIS_ACCUEIL && (
+              <button type="button" className="acc-lien" onClick={() => navigate('/recherche')}>
+                <i className="ti ti-plus" aria-hidden="true"></i>
+                {t('Ajouter')}
+              </button>
+            )}
+            {favoris.length > 0 && (
+              <button type="button" className="acc-lien" onClick={() => navigate('/favoris')}>{t('Modifier')}</button>
+            )}
+          </div>
         </div>
-        <div className="acc-favoris">
-          {favoris.slice(0, MAX_FAVORIS_ACCUEIL).map(f => (
-            <button key={f.cle} type="button" className="acc-favori" onClick={() => ouvrir(f)}>
-              <IconeElement element={f} taille="tuile" />
-              <span className="acc-favori-label">{f.titre}</span>
-            </button>
-          ))}
-          {favoris.length < MAX_FAVORIS_ACCUEIL && (
-            <button type="button" className="acc-favori acc-favori--ajouter" onClick={() => navigate('/recherche')}>
-              <i className="ti ti-plus" aria-hidden="true"></i>
-              <span className="acc-favori-label">{t('Ajouter')}</span>
-            </button>
-          )}
-        </div>
+        {favoris.length > 0 ? (
+          <div className="acc-favoris">
+            {favoris.slice(0, MAX_FAVORIS_ACCUEIL).map(f => (
+              <button key={f.cle} type="button" className="acc-favori" onClick={() => ouvrir(f)}>
+                <IconeElement element={f} taille="tuile" />
+                <span className="acc-favori-label">{f.titre}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="acc-favoris-vide">{t('Touche l\'étoile en haut d\'un outil ou d\'une page pour l\'épingler ici.')}</p>
+        )}
       </section>
 
       {/* BOÎTE À OUTILS */}

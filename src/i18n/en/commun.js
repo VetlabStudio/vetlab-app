@@ -7,7 +7,7 @@ export default {
   'Cette section a besoin d\'internet. Elle s\'ouvrira dès que la connexion reviendra.': 'This section needs an internet connection. It will open as soon as you are back online.',
   'Sans internet, les calculateurs, la pharmacologie, le laboratoire et les autres sections de référence restent disponibles.': 'Without internet, the calculators, pharmacology, laboratory and other reference sections remain available.',
   'Mes médicaments favoris': 'My Favourite Drugs',
-  'Par sécurité, n\'inscrivez pas de données personnelles de vos clients. Utilisez plutôt un numéro de dossier.': 'For security, do not enter clients\' personal information. Use a file number instead.',
+  'N\'inscris pas de données personnelles de clients. Utilise plutôt un numéro de dossier.': 'Don\'t enter clients\' personal information. Use a file number instead.',
 
   // Signaler une erreur
   'Dose ou concentration': 'Dose or concentration',

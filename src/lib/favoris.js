@@ -46,15 +46,16 @@ async function chargerDetails(lignes) {
   const vide = Promise.resolve({ data: [] })
 
   const [{ data: base }, { data: custom }, { data: protoBase }, { data: protoPerso }] = await Promise.all([
-    idsBase.length ? supabase.from('medicaments').select('id, nom').in('id', idsBase) : vide,
-    idsCustom.length ? supabase.from('medicaments_custom').select('id, nom').in('id', idsCustom) : vide,
+    idsBase.length ? supabase.from('medicaments').select('id, nom, especes').in('id', idsBase) : vide,
+    idsCustom.length ? supabase.from('medicaments_custom').select('id, nom, especes').in('id', idsCustom) : vide,
     idsProtoBase.length ? supabase.from('labo_protocoles').select('*').in('id', idsProtoBase) : vide,
     idsProtoPerso.length ? supabase.from('labo_protocoles_user').select('id, titre').in('id', idsProtoPerso) : vide,
   ])
 
   const details = {}
-  for (const m of base || []) details[`medicament:${m.id}`] = { titre: m.nom, route: `/drogues/fiche/${m.id}` }
-  for (const m of custom || []) details[`medicament:${m.id}`] = { titre: m.nom, route: `/drogues/fiche/${m.id}` }
+  for (const m of [...(base || []), ...(custom || [])]) {
+    details[`medicament:${m.id}`] = { titre: m.nom, especes: m.especes || [], route: `/drogues/fiche/${m.id}` }
+  }
   for (const p of protoBase || []) details[`protocole:base:${p.id}`] = { titre: enLangue(p, ['titre']).titre, route: `/labo/protocole/${p.id}?type=base` }
   for (const p of protoPerso || []) details[`protocole:perso:${p.id}`] = { titre: p.titre, route: `/labo/protocole/${p.id}?type=user` }
   return details
