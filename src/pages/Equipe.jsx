@@ -1,710 +1,40 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useContext } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useProfil } from '../context/ProfilContext'
-import AvisRenseignementsClients from '../components/AvisRenseignementsClients'
-import { cleRecherche } from '../lib/recherche'
+import { NavGuardContext } from '../context/NavigationContext'
+import Babillard from '../components/Babillard'
 import PastilleMembre from '../components/PastilleMembre'
+import Tiroir from '../components/Tiroir'
 import { texteNotification } from '../lib/activiteEquipe'
-import { locale } from '../lib/i18n'
-
-const COULEURS = ['#F8F6B8', '#BBE6D5', '#BCAADC', '#B8D4F5', '#EDECE9', '#F5C9B8']
-
-// Les notes personnelles sont dans la barre du bas (onglet Notes).
-const SOUS_ONGLETS = [
-  { id: 'babillard', label: 'Babillard', icone: 'ti-messages' },
-  { id: 'taches', label: 'Tâches', icone: 'ti-checklist' },
-]
-
-function grouperParJour(notes) {
-  const auj = new Date(); auj.setHours(0, 0, 0, 0)
-  const hier = new Date(auj); hier.setDate(hier.getDate() - 1)
-  const map = new Map()
-  for (const note of notes) {
-    const d = new Date(note.created_at)
-    const jour = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-    const key = jour.getTime()
-    let label
-    if (key === auj.getTime()) label = "Aujourd'hui"
-    else if (key === hier.getTime()) label = 'Hier'
-    else {
-      const jourNom = jour.toLocaleDateString('fr-CA', { weekday: 'long' })
-      label = jourNom.charAt(0).toUpperCase() + jourNom.slice(1) + ' le ' + jour.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })
-    }
-    if (!map.has(key)) map.set(key, { label, notes: [] })
-    map.get(key).notes.push(note)
-  }
-  return Array.from(map.values())
-}
-
-// ─── BABILLARD (notes partagées) ──────────────────────────
-// Texte d'une note, avec les mentions @ en couleur.
-function RenduContenu({ texte, membres }) {
-  if (!texte) return null
-  /* Les noms des membres d'abord, les plus longs en premier, pour garder
-     en entier « Jean-Maxime », « PèreNoëlSecret » ou « Marie Tremblay ».
-     \w ne connaît ni les accents ni les traits d'union : un ancien membre
-     retombe sur un seul mot, accents compris. */
-  const noms = ['equipe', ...membres.map(m => m.profiles?.nom).filter(Boolean)]
-    .sort((a, b) => b.length - a.length)
-    .map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const regex = new RegExp(`(?<![\\p{L}\\p{N}])@(?:(?:${noms.join('|')})(?![\\p{L}\\p{N}_-])|[\\p{L}\\p{N}_-]+)`, 'gu')
-  const parts = []
-  let lastIndex = 0
-  let match
-  while ((match = regex.exec(texte)) !== null) {
-    if (match.index > lastIndex) parts.push(texte.slice(lastIndex, match.index))
-    parts.push({ mention: match[0] })
-    lastIndex = match.index + match[0].length
-  }
-  if (lastIndex < texte.length) parts.push(texte.slice(lastIndex))
-  return parts.map((part, i) =>
-    typeof part === 'string'
-      ? part
-      : <span key={i} style={{ color: 'var(--primary)', fontWeight: 600 }}>{part.mention}</span>
-  )
-}
-
-function Babillard() {
-  const { teamId, roleEquipe } = useProfil()
-  const peutEpingler = roleEquipe === 'admin' || roleEquipe === 'proprietaire'
-  const [notes, setNotes] = useState([])
-  const [membres, setMembres] = useState([])
-  const [chargementEnCours, setLoading] = useState(true)
-  // Sans clinique, rien à charger.
-  const loading = Boolean(teamId) && chargementEnCours
-  const [userId, setUserId] = useState(null)
-  const [showForm, setShowForm] = useState(false)
-  const [noteActive, setNoteActive] = useState(null)
-  const [noteEditActive, setNoteEditActive] = useState(null)
-  const [editBabForm, setEditBabForm] = useState(null)
-  const [confirmSupprimer, setConfirmSupprimer] = useState(null)
-  const [saving, setSaving] = useState(false)
-  const [showTagMenu, setShowTagMenu] = useState(false)
-  const [tagPos, setTagPos] = useState(0)
-  // Texte tapé après le @, pour filtrer les membres proposés.
-  const [texteTag, setTexteTag] = useState('')
-  const textareaRef = useRef(null)
-  const [form, setForm] = useState({ titre: '', contenu: '', couleur: COULEURS[0], categorie: '' })
-  const [recherche, setRecherche] = useState('')
-  const [filtreCategorie, setFiltreCategorie] = useState('Toutes')
-  const [showArchives, setShowArchives] = useState(false)
-  const [archives, setArchives] = useState([])
-  const [loadingArchives, setLoadingArchives] = useState(false)
-  const [rechercheArchives, setRechercheArchives] = useState('')
-
-  // Incrémenté pour relire le babillard (temps réel ou après une action).
-  const [version, setVersion] = useState(0)
-
-  useEffect(() => {
-    if (!teamId) return
-    let actif = true
-    async function charger() {
-      const { data: { user } } = await supabase.auth.getUser()
-
-      const limite90j = new Date()
-      limite90j.setDate(limite90j.getDate() - 90)
-      await supabase.from('babillard_messages')
-        .update({ archived: true })
-        .eq('team_id', teamId)
-        .eq('archived', false)
-        .eq('epingle', false)
-        .lt('created_at', limite90j.toISOString())
-
-      const { data: msgs } = await supabase
-        .from('babillard_messages')
-        .select('*, profiles(nom)')
-        .eq('team_id', teamId)
-        .eq('archived', false)
-        .order('created_at', { ascending: false })
-
-      const { data: mems } = await supabase
-        .from('membres_equipe')
-        .select('user_id, profiles(nom)')
-        .eq('equipe_id', teamId)
-
-      if (!actif) return
-      setUserId(user.id)
-      setNotes(msgs || [])
-      setMembres(mems || [])
-      setLoading(false)
-    }
-    charger()
-    return () => { actif = false }
-  }, [teamId, version])
-
-  // Temps réel : une modification par un collègue relit le babillard.
-  useEffect(() => {
-    if (!teamId) return
-    const channel = supabase
-      .channel('babillard-' + teamId + '-' + Date.now())
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'babillard_messages',
-        filter: `team_id=eq.${teamId}`
-      }, () => setVersion(v => v + 1))
-      .subscribe()
-
-    return () => supabase.removeChannel(channel)
-  }, [teamId])
-
-  async function chargerArchives() {
-    setLoadingArchives(true)
-    const { data } = await supabase
-      .from('babillard_messages')
-      .select('*, profiles(nom)')
-      .eq('team_id', teamId)
-      .eq('archived', true)
-      .order('created_at', { ascending: false })
-    setArchives(data || [])
-    setLoadingArchives(false)
-  }
-
-  async function toggleEpingle(note) {
-    const nouveau = !note.epingle
-    await supabase.from('babillard_messages').update({ epingle: nouveau }).eq('id', note.id)
-    setNotes(prev => prev.map(n => n.id === note.id ? { ...n, epingle: nouveau } : n))
-    setNoteActive(prev => prev?.id === note.id ? { ...prev, epingle: nouveau } : prev)
-  }
-
-  async function archiverNote(id) {
-    await supabase.from('babillard_messages').update({ archived: true, epingle: false }).eq('id', id)
-    setNotes(prev => prev.filter(n => n.id !== id))
-    setNoteActive(null)
-  }
-
-  function handleContenuChange(e) {
-    const val = e.target.value
-    setForm(f => ({ ...f, contenu: val }))
-    const pos = e.target.selectionStart
-    const avant = val.slice(0, pos)
-    const dernier = avant.lastIndexOf('@')
-    if (dernier !== -1 && !avant.slice(dernier).includes(' ')) {
-      setShowTagMenu(true)
-      setTagPos(dernier)
-      setTexteTag(avant.slice(dernier + 1))
-    } else {
-      setShowTagMenu(false)
-    }
-  }
-
-  function rechercheTag() {
-    return cleRecherche(texteTag)
-  }
-
-  function membresFiltrés() {
-    const recherche = rechercheTag()
-    return membres.filter(m => m.profiles?.nom && cleRecherche(m.profiles.nom).includes(recherche))
-  }
-
-  function insererTag(nom) {
-    const avant = form.contenu.slice(0, tagPos)
-    const apres = form.contenu.slice(textareaRef.current?.selectionStart || form.contenu.length)
-    const nouveau = avant + '@' + nom + ' ' + apres
-    setForm(f => ({ ...f, contenu: nouveau }))
-    setShowTagMenu(false)
-    setTimeout(() => textareaRef.current?.focus(), 0)
-  }
-
-  async function publier() {
-    if (!form.contenu.trim() || saving) return
-    setSaving(true)
-    const { data: { user } } = await supabase.auth.getUser()
-
-    const tagEquipe = form.contenu.includes('@equipe')
-    const taggedIds = tagEquipe
-      ? membres.filter(m => m.user_id !== user.id).map(m => m.user_id)
-      : membres.filter(m => m.profiles?.nom && form.contenu.includes('@' + m.profiles.nom)).map(m => m.user_id)
-
-    const { data: newMsg } = await supabase.from('babillard_messages').insert({
-      team_id: teamId,
-      user_id: user.id,
-      titre: form.titre.trim() || null,
-      contenu: form.contenu.trim(),
-      couleur: form.couleur,
-      ...(form.categorie.trim() ? { categorie: form.categorie.trim() } : {}),
-      ...(taggedIds.length > 0 ? { tags: taggedIds } : {}),
-    }).select('id').single()
-
-    if (taggedIds.length > 0) {
-      // Le texte de la notification est composé par le serveur.
-      await supabase.functions.invoke('send-notification', {
-        body: {
-          recipients: taggedIds,
-          type: 'tag_babillard',
-          reference_type: 'babillard',
-          reference_id: newMsg?.id || null,
-        },
-      })
-    }
-
-    setForm({ titre: '', contenu: '', couleur: COULEURS[0], categorie: '' })
-    setShowTagMenu(false)
-    setShowForm(false)
-    setSaving(false)
-    setVersion(v => v + 1)
-  }
-
-  async function supprimerNote(id) {
-    await supabase.from('babillard_messages').delete().eq('id', id)
-    setNotes(prev => prev.filter(n => n.id !== id))
-    setConfirmSupprimer(null)
-    setNoteActive(null)
-  }
-
-  function ouvrirEditBab(note) {
-    setNoteActive(null)
-    setNoteEditActive(note)
-    setEditBabForm({ titre: note.titre || '', contenu: note.contenu || '', couleur: note.couleur || COULEURS[0], categorie: note.categorie || '' })
-  }
-
-  async function sauvegarderEditBab() {
-    if (!editBabForm.contenu.trim()) return
-    setSaving(true)
-    await supabase.from('babillard_messages').update({
-      titre: editBabForm.titre.trim() || null,
-      contenu: editBabForm.contenu.trim(),
-      couleur: editBabForm.couleur,
-      categorie: editBabForm.categorie.trim() || null,
-      updated_at: new Date().toISOString(),
-    }).eq('id', noteEditActive.id)
-    setNotes(prev => prev.map(n => n.id === noteEditActive.id ? { ...n, ...editBabForm } : n))
-    setNoteEditActive(null)
-    setEditBabForm(null)
-    setSaving(false)
-  }
-
-  function formatDate(iso) {
-    const d = new Date(iso)
-    const maintenant = new Date()
-    const diff = (maintenant - d) / 1000
-    if (diff < 60) return 'À l\'instant'
-    if (diff < 3600) return `Il y a ${Math.floor(diff / 60)} min`
-    if (diff < 86400) return `Il y a ${Math.floor(diff / 3600)} h`
-    return d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' })
-  }
-
-  function apercu(contenu) {
-    if (!contenu) return ''
-    return contenu.length > 90 ? contenu.slice(0, 90) + '...' : contenu
-  }
-
-  const inputStyle = {
-    border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px',
-    fontSize: 14, background: 'var(--bg-secondary)', color: 'var(--text-primary)',
-    outline: 'none', width: '100%', boxSizing: 'border-box',
-  }
-
-  const categories = ['Toutes', ...new Set(notes.map(n => n.categorie).filter(Boolean))]
-
-  const notesEpinglees = notes.filter(n => n.epingle)
-  const notesFiltrees = notes.filter(note => {
-    if (note.epingle) return false
-    const matchRecherche = !recherche.trim() || cleRecherche(note.profiles?.nom).includes(cleRecherche(recherche))
-    const matchCategorie = filtreCategorie === 'Toutes' || note.categorie === filtreCategorie
-    return matchRecherche && matchCategorie
-  })
-  const archivesFiltrees = archives.filter(note => {
-    if (!rechercheArchives.trim()) return true
-    const q = cleRecherche(rechercheArchives)
-    return [note.profiles?.nom, note.contenu, note.titre].some(t => cleRecherche(t).includes(q))
-  })
-
-  return (
-    <div style={{ padding: '16px 16px 80px', position: 'relative' }}>
-      <AvisRenseignementsClients />
-
-      {/* Barre de recherche par membre */}
-      <div style={{ position: 'relative', marginBottom: 10 }}>
-        <i className="ti ti-search" style={{
-          position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)',
-          color: 'var(--text-hint)', fontSize: 15, pointerEvents: 'none',
-        }}></i>
-        <input
-          placeholder="Rechercher par membre…"
-          value={recherche}
-          onChange={e => setRecherche(e.target.value)}
-          style={{
-            ...inputStyle,
-            paddingLeft: 32,
-          }}
-        />
-      </div>
-
-      {/* Filtres catégorie */}
-      {categories.length > 1 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-          {categories.map(c => (
-            <button key={c} onClick={() => setFiltreCategorie(c)} style={{
-              fontSize: 12, fontWeight: 600, padding: '6px 14px', borderRadius: 999, cursor: 'pointer',
-              border: '1px solid var(--border)',
-              background: filtreCategorie === c ? 'var(--primary)' : 'var(--bg-card)',
-              color: filtreCategorie === c ? '#fff' : 'var(--text-secondary)',
-            }}>{c}</button>
-          ))}
-        </div>
-      )}
-
-      {loading && <p style={{ color: 'var(--text-hint)', fontSize: 14 }}>Chargement...</p>}
-
-      {!loading && notes.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '40px 0' }}>
-          <i className="ti ti-messages" style={{ fontSize: 40, color: 'var(--text-hint)', display: 'block', marginBottom: 12 }}></i>
-          <p style={{ fontSize: 14, color: 'var(--text-hint)' }}>Aucune note d'équipe pour l'instant.</p>
-        </div>
-      )}
-
-      {!loading && notes.length > 0 && notesFiltrees.length === 0 && notesEpinglees.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '32px 0' }}>
-          <p style={{ fontSize: 14, color: 'var(--text-hint)' }}>Aucun résultat.</p>
-        </div>
-      )}
-
-      {/* Notes épinglées */}
-      {!loading && notesEpinglees.length > 0 && (
-        <div style={{ marginBottom: 8 }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 5 }}>
-            <i className="ti ti-pin"></i> Épinglées
-          </p>
-          <div className="notes-grille" style={{ width: '100%' }}>
-            {notesEpinglees.map(note => (
-              <div key={note.id} className="note-tuile" style={{ background: note.couleur || '#FFF9C4', cursor: 'pointer', outline: '2px solid var(--accent-gold)', outlineOffset: 1 }} onClick={() => setNoteActive(note)}>
-                <div className="note-tuile-header">
-                  {note.titre ? <p className="note-tuile-titre">{note.titre}</p> : <p className="note-tuile-titre" style={{ opacity: 0.5 }}>(sans titre)</p>}
-                </div>
-                {note.categorie && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(0,0,0,0.1)', color: '#444', alignSelf: 'flex-start', marginBottom: 4 }}>{note.categorie}</span>}
-                <p className="note-tuile-apercu"><RenduContenu texte={apercu(note.contenu)} membres={membres} /></p>
-                <p className="note-tuile-date"><span style={{ fontWeight: 600 }}>{note.profiles?.nom || 'Membre'}</span>{' · '}{formatDate(note.created_at)}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Notes normales groupées par jour */}
-      {grouperParJour(notesFiltrees).map(groupe => (
-        <div key={groupe.label}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-hint)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, marginTop: 12 }}>{groupe.label}</p>
-          <div className="notes-grille" style={{ width: '100%' }}>
-            {groupe.notes.map(note => (
-              <div key={note.id} className="note-tuile" style={{ background: note.couleur || '#FFF9C4', cursor: 'pointer' }} onClick={() => setNoteActive(note)}>
-                <div className="note-tuile-header">
-                  {note.titre ? <p className="note-tuile-titre">{note.titre}</p> : <p className="note-tuile-titre" style={{ opacity: 0.5 }}>(sans titre)</p>}
-                </div>
-                {note.categorie && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(0,0,0,0.1)', color: '#444', alignSelf: 'flex-start', marginBottom: 4 }}>{note.categorie}</span>}
-                <p className="note-tuile-apercu"><RenduContenu texte={apercu(note.contenu)} membres={membres} /></p>
-                <p className="note-tuile-date"><span style={{ fontWeight: 600 }}>{note.profiles?.nom || 'Membre'}</span>{' · '}{formatDate(note.created_at)}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-
-      {/* Archives */}
-      {!loading && (
-        <div style={{ textAlign: 'center', marginTop: 24, marginBottom: 8 }}>
-          <button onClick={() => { setShowArchives(v => !v); if (!showArchives) chargerArchives() }} style={{
-            fontSize: 13, color: 'var(--text-hint)', background: 'none', border: '1px solid var(--border)',
-            borderRadius: 20, padding: '6px 16px', cursor: 'pointer',
-          }}>
-            <i className={`ti ti-${showArchives ? 'chevron-up' : 'archive'}`} style={{ marginRight: 6 }}></i>
-            {showArchives ? 'Masquer les archives' : 'Voir les archives'}
-          </button>
-        </div>
-      )}
-
-      {showArchives && (
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ position: 'relative', marginBottom: 10 }}>
-            <i className="ti ti-search" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-hint)', fontSize: 15, pointerEvents: 'none' }}></i>
-            <input
-              placeholder="Rechercher dans les archives…"
-              value={rechercheArchives}
-              onChange={e => setRechercheArchives(e.target.value)}
-              style={{ ...inputStyle, paddingLeft: 32 }}
-            />
-          </div>
-          {loadingArchives ? (
-            <p style={{ color: 'var(--text-hint)', fontSize: 14 }}>Chargement...</p>
-          ) : archivesFiltrees.length === 0 ? (
-            <p style={{ fontSize: 14, color: 'var(--text-hint)', textAlign: 'center', padding: '16px 0' }}>Aucune archive{rechercheArchives ? ' pour cette recherche' : ''}.</p>
-          ) : (
-            <div className="notes-grille" style={{ width: '100%' }}>
-              {archivesFiltrees.map(note => (
-                <div key={note.id} className="note-tuile" style={{ background: note.couleur || '#FFF9C4', cursor: 'pointer', opacity: 0.75 }} onClick={() => setNoteActive(note)}>
-                  <div className="note-tuile-header">
-                    {note.titre ? <p className="note-tuile-titre">{note.titre}</p> : <p className="note-tuile-titre" style={{ opacity: 0.5 }}>(sans titre)</p>}
-                  </div>
-                  {note.categorie && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(0,0,0,0.1)', color: '#444', alignSelf: 'flex-start', marginBottom: 4 }}>{note.categorie}</span>}
-                  <p className="note-tuile-apercu"><RenduContenu texte={apercu(note.contenu)} membres={membres} /></p>
-                  <p className="note-tuile-date"><span style={{ fontWeight: 600 }}>{note.profiles?.nom || 'Membre'}</span>{' · '}{formatDate(note.created_at)}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      <button className="btn-fab" onClick={() => setShowForm(true)}>+</button>
-
-      {/* Popup: voir une note */}
-      {noteActive && (
-        <div className="popup-overlay" onClick={() => setNoteActive(null)}>
-          <div className="popup-card" style={{ background: noteActive.couleur || '#FFF9C4' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                {noteActive.categorie && (
-                  <span style={{
-                    fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
-                    background: 'rgba(0,0,0,0.1)', color: '#444', display: 'inline-block', marginBottom: 6,
-                  }}>{noteActive.categorie}</span>
-                )}
-                {noteActive.titre && (
-                  <p style={{ fontSize: 16, fontWeight: 700, color: '#333', margin: '0 0 4px' }}>{noteActive.titre}</p>
-                )}
-                <p style={{ fontSize: 12, color: '#666', margin: 0 }}>
-                  {noteActive.profiles?.nom || 'Membre'} · {formatDate(noteActive.created_at)}
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginLeft: 8 }}>
-                {peutEpingler && (
-                  <button onClick={() => toggleEpingle(noteActive)} style={{
-                    background: noteActive.epingle ? 'rgba(215,163,92,0.2)' : 'rgba(0,0,0,0.08)',
-                    border: 'none', borderRadius: 8, padding: '6px 10px', cursor: 'pointer',
-                    color: noteActive.epingle ? 'var(--accent-gold)' : '#555', fontSize: 14,
-                  }} title={noteActive.epingle ? 'Désépingler' : 'Épingler'}>
-                    <i className="ti ti-pin"></i>
-                  </button>
-                )}
-                {(noteActive.user_id === userId || peutEpingler) && (
-                  <button onClick={() => archiverNote(noteActive.id)} style={{
-                    background: 'rgba(0,0,0,0.08)', border: 'none', borderRadius: 8,
-                    padding: '6px 10px', cursor: 'pointer', color: '#555', fontSize: 14,
-                  }} title="Archiver">
-                    <i className="ti ti-archive"></i>
-                  </button>
-                )}
-                {noteActive.user_id === userId && (
-                  <button onClick={() => ouvrirEditBab(noteActive)} style={{
-                    background: 'rgba(0,0,0,0.08)', border: 'none', borderRadius: 8,
-                    padding: '6px 10px', cursor: 'pointer', color: '#555', fontSize: 14,
-                  }}>
-                    <i className="ti ti-pencil"></i>
-                  </button>
-                )}
-                {(noteActive.user_id === userId || peutEpingler) && (
-                  <button onClick={() => setConfirmSupprimer(noteActive.id)} style={{
-                    background: 'rgba(0,0,0,0.08)', border: 'none', borderRadius: 8,
-                    padding: '6px 10px', cursor: 'pointer', color: '#555', fontSize: 14,
-                  }}>
-                    <i className="ti ti-trash"></i>
-                  </button>
-                )}
-              </div>
-            </div>
-            <p style={{ fontSize: 14, color: '#333', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>
-              <RenduContenu texte={noteActive.contenu} membres={membres} />
-            </p>
-            <div style={{ marginTop: 16 }}>
-              <button className="labo-btn-secondary" style={{ width: '100%' }} onClick={() => setNoteActive(null)}>Fermer</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Popup: modifier une note du babillard */}
-      {noteEditActive && editBabForm && (
-        <div className="popup-overlay" onClick={() => { setNoteEditActive(null); setEditBabForm(null) }}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 14 }}>Modifier la note</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <input
-                placeholder="Titre (optionnel)"
-                value={editBabForm.titre}
-                onChange={e => setEditBabForm(f => ({ ...f, titre: e.target.value }))}
-                style={inputStyle}
-              />
-              <textarea
-                placeholder="Contenu…"
-                value={editBabForm.contenu}
-                onChange={e => setEditBabForm(f => ({ ...f, contenu: e.target.value }))}
-                rows={5}
-                style={{ ...inputStyle, resize: 'none', fontFamily: 'inherit' }}
-              />
-              <input
-                placeholder="Catégorie (optionnel)"
-                value={editBabForm.categorie}
-                onChange={e => setEditBabForm(f => ({ ...f, categorie: e.target.value }))}
-                style={inputStyle}
-                list="bab-edit-categories"
-              />
-              <datalist id="bab-edit-categories">
-                {categories.filter(c => c !== 'Toutes').map(c => <option key={c} value={c} />)}
-              </datalist>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: 'var(--text-hint)' }}>Couleur :</span>
-                {COULEURS.map(c => (
-                  <button key={c} onClick={() => setEditBabForm(f => ({ ...f, couleur: c }))} style={{
-                    width: 24, height: 24, borderRadius: '50%', background: c, border: 'none', cursor: 'pointer',
-                    outline: editBabForm.couleur === c ? '2px solid var(--primary)' : 'none', outlineOffset: 2,
-                  }} />
-                ))}
-              </div>
-            </div>
-            <div className="popup-actions-centrees" style={{ marginTop: 16 }}>
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => { setNoteEditActive(null); setEditBabForm(null) }}>Annuler</button>
-              <button
-                style={{
-                  flex: 1, background: 'var(--primary)', color: '#fff', border: 'none',
-                  borderRadius: 10, padding: '12px 0', fontSize: 14, fontWeight: 700,
-                  cursor: editBabForm.contenu.trim() ? 'pointer' : 'not-allowed',
-                  opacity: editBabForm.contenu.trim() ? 1 : 0.5,
-                }}
-                onClick={sauvegarderEditBab}
-                disabled={!editBabForm.contenu.trim() || saving}
-              >
-                {saving ? 'Sauvegarde...' : 'Sauvegarder'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Popup: nouvelle note */}
-      {showForm && (
-        <div className="popup-overlay" onClick={() => setShowForm(false)}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 14 }}>Nouvelle note d'équipe</p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <input
-                placeholder="Titre (optionnel)"
-                value={form.titre}
-                onChange={e => setForm(f => ({ ...f, titre: e.target.value }))}
-                style={inputStyle}
-              />
-              <div style={{ position: 'relative' }}>
-                <textarea
-                  ref={textareaRef}
-                  placeholder="Contenu… (@ pour taguer un membre)"
-                  value={form.contenu}
-                  onChange={handleContenuChange}
-                  rows={4}
-                  style={{ ...inputStyle, resize: 'none', fontFamily: 'inherit' }}
-                />
-                {showTagMenu && (membresFiltrés().length > 0 || 'equipe'.includes(rechercheTag())) && (
-                  <div style={{
-                    position: 'absolute', bottom: '100%', left: 0, right: 0,
-                    background: 'var(--bg-card)', border: '1px solid var(--border)',
-                    borderRadius: 10, padding: 4, zIndex: 10,
-                  }}>
-                    {'equipe'.includes(rechercheTag()) && (
-                      <button onClick={() => insererTag('equipe')} style={{
-                        display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px',
-                        background: 'none', border: 'none', cursor: 'pointer', fontSize: 14,
-                        color: 'var(--primary)', fontWeight: 700, borderRadius: 8,
-                      }}>
-                        @equipe <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-hint)' }}>— notifier tout le monde</span>
-                      </button>
-                    )}
-                    {membresFiltrés().map(m => (
-                      <button key={m.user_id} onClick={() => insererTag(m.profiles?.nom)} style={{
-                        display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px',
-                        background: 'none', border: 'none', cursor: 'pointer', fontSize: 14,
-                        color: 'var(--text-primary)', borderRadius: 8,
-                      }}>
-                        @{m.profiles?.nom}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Catégorie */}
-              <input
-                placeholder="Catégorie (optionnel, ex: Urgence, Admin…)"
-                value={form.categorie}
-                onChange={e => setForm(f => ({ ...f, categorie: e.target.value }))}
-                style={inputStyle}
-                list="bab-categories"
-              />
-              {categories.length > 1 && (
-                <datalist id="bab-categories">
-                  {categories.filter(c => c !== 'Toutes').map(c => <option key={c} value={c} />)}
-                </datalist>
-              )}
-
-              {/* Couleur */}
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: 'var(--text-hint)' }}>Couleur :</span>
-                {COULEURS.map(c => (
-                  <button key={c} onClick={() => setForm(f => ({ ...f, couleur: c }))} style={{
-                    width: 24, height: 24, borderRadius: '50%', background: c, border: 'none', cursor: 'pointer',
-                    outline: form.couleur === c ? '2px solid var(--primary)' : 'none',
-                    outlineOffset: 2,
-                  }} />
-                ))}
-              </div>
-            </div>
-
-            <div className="popup-actions-centrees" style={{ marginTop: 16 }}>
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => { setShowForm(false); setShowTagMenu(false) }}>Annuler</button>
-              <button
-                style={{
-                  flex: 1, background: 'var(--primary)', color: '#fff', border: 'none',
-                  borderRadius: 10, padding: '12px 0', fontSize: 14, fontWeight: 700,
-                  cursor: form.contenu.trim() ? 'pointer' : 'not-allowed', opacity: form.contenu.trim() ? 1 : 0.5,
-                }}
-                onClick={publier}
-                disabled={!form.contenu.trim() || saving}
-              >
-                {saving ? 'Publication...' : 'Publier'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {confirmSupprimer && (
-        <div className="popup-overlay" onClick={() => setConfirmSupprimer(null)}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
-              <i className="ti ti-trash" style={{ fontSize: 36, color: 'var(--accent-red)', marginBottom: 10, display: 'block' }}></i>
-              <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>Supprimer cette note?</p>
-            </div>
-            <div className="popup-actions-centrees">
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => setConfirmSupprimer(null)}>Annuler</button>
-              <button className="btn-supprimer-medicament" style={{ flex: 1 }} onClick={() => supprimerNote(confirmSupprimer)}>Supprimer</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
+import { chargerResumeEquipe, joursAvantEcheance, cetteSemaine } from '../lib/equipe'
+import { t, tn, locale } from '../lib/i18n'
 
 // ─── TÂCHES ───────────────────────────────────────────────
 const STATUTS = [
-  { id: 'todo', label: 'À faire', couleur: '#666', bg: 'var(--bg-secondary)', icone: 'ti-circle' },
-  { id: 'en_cours', label: 'En cours', couleur: '#1976D2', bg: '#E3F2FD', icone: 'ti-clock' },
-  { id: 'termine', label: 'Terminé', couleur: '#388E3C', bg: '#E8F5E9', icone: 'ti-circle-check' },
+  { id: 'todo', label: t('À faire'), couleur: '#666', bg: 'var(--bg-secondary)', icone: 'ti-circle' },
+  { id: 'en_cours', label: t('En cours'), couleur: '#1976D2', bg: '#E3F2FD', icone: 'ti-clock' },
+  { id: 'termine', label: t('Terminé'), couleur: '#388E3C', bg: '#E8F5E9', icone: 'ti-circle-check' },
 ]
 
-function BadgeStatut({ statut, onClick }) {
-  const s = STATUTS.find(x => x.id === statut) || STATUTS[0]
-  return (
-    <button onClick={onClick} style={{
-      fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 999,
-      border: 'none', cursor: onClick ? 'pointer' : 'default',
-      background: s.bg, color: s.couleur, display: 'flex', alignItems: 'center', gap: 4,
-    }}>
-      <i className={`ti ${s.icone}`} style={{ fontSize: 11 }}></i>
-      {s.label}
-    </button>
-  )
+/* Échéance d'une tâche à faire : texte et ton de la pastille. */
+function echeance(dateEcheance) {
+  const j = joursAvantEcheance(dateEcheance)
+  if (j === null) return null
+  if (j < 0) return { texte: t('En retard'), ton: 'retard' }
+  if (j === 0) return { texte: t('Aujourd\'hui'), ton: 'bientot' }
+  if (j === 1) return { texte: t('Demain'), ton: 'bientot' }
+  const d = new Date(dateEcheance.slice(0, 10) + 'T12:00:00')
+  if (j < 7) {
+    const jour = d.toLocaleDateString(locale, { weekday: 'long' })
+    return { texte: jour.charAt(0).toUpperCase() + jour.slice(1), ton: 'plus' }
+  }
+  return { texte: d.toLocaleDateString(locale, { day: 'numeric', month: 'short' }), ton: 'plus' }
 }
 
-function Taches() {
+function Taches({ onCompte }) {
   const { teamId } = useProfil()
+  const [voirFaites, setVoirFaites] = useState(false)
   const [taches, setTaches] = useState([])
   const [membres, setMembres] = useState([])
   const [chargementEnCours, setLoading] = useState(true)
@@ -854,26 +184,53 @@ function Taches() {
     setEditForm(null)
   }
 
-  function formatDate(iso) {
-    if (!iso) return null
-    const d = new Date(iso + 'T12:00:00')
-    const auj = new Date()
-    auj.setHours(0, 0, 0, 0)
-    const diff = Math.floor((new Date(iso + 'T00:00:00') - auj) / 86400000)
-    if (diff < 0) return { texte: 'En retard', rouge: true }
-    if (diff === 0) return { texte: "Aujourd'hui", orange: true }
-    if (diff === 1) return { texte: 'Demain', orange: true }
-    const jour = d.toLocaleDateString('fr-CA', { weekday: 'long' })
-    const jourCap = jour.charAt(0).toUpperCase() + jour.slice(1)
-    const date = d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })
-    return { texte: `${jourCap} le ${date}` }
+  const nomDe = id => membres.find(m => m.user_id === id)?.profiles?.nom || t('un membre')
+  const enCours = taches.filter(x => x.statut !== 'termine')
+  const visibles = filtreMes ? enCours.filter(x => x.assignee_id === userId) : enCours
+  // En retard d'abord, puis par échéance ; sans échéance à la fin.
+  const aFaire = [...visibles].sort((a, b) =>
+    (joursAvantEcheance(a.date_echeance) ?? Infinity) - (joursAvantEcheance(b.date_echeance) ?? Infinity))
+  const faites = taches
+    .filter(x => x.statut === 'termine' && (!filtreMes || x.assignee_id === userId))
+    .sort((a, b) => String(b.modifie_le || '').localeCompare(String(a.modifie_le || '')))
+  const faitesSemaine = faites.filter(x => cetteSemaine(x.modifie_le))
+  const faitesAvant = faites.filter(x => !faitesSemaine.includes(x))
+
+  // Le compteur « à faire » de la carte Tâches suit les changements.
+  useEffect(() => {
+    if (!loading) onCompte?.(enCours.length)
+  }, [enCours.length, loading]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function sousTitre(tache) {
+    if (tache.statut === 'termine') return t('Faite par {nom}', { nom: tache.modifie_par === userId ? t('toi') : nomDe(tache.modifie_par) })
+    const qui = !tache.assignee_id ? t('Non assignée')
+      : tache.assignee_id === userId ? t('Assignée à toi')
+        : t('Assignée à {nom}', { nom: nomDe(tache.assignee_id) })
+    return tache.statut === 'en_cours' ? `${qui} · ${t('En cours')}` : qui
   }
 
-  const tachesFiltrees = filtreMes ? taches.filter(t => t.assignee_id === userId) : taches
-  const tachesParStatut = STATUTS.map(s => ({
-    ...s,
-    items: tachesFiltrees.filter(t => t.statut === s.id),
-  }))
+  const ligne = tache => {
+    const faite = tache.statut === 'termine'
+    const ech = faite ? null : echeance(tache.date_echeance)
+    return (
+      <li key={tache.id} className={`tq-ligne${faite ? ' faite' : ''}`}>
+        <button
+          type="button"
+          className={`tq-case${faite ? ' cochee' : ''}`}
+          onClick={() => toggleTermine(tache)}
+          aria-pressed={faite}
+          aria-label={faite ? t('Marquer « {titre} » comme à faire', { titre: tache.titre }) : t('Marquer « {titre} » comme faite', { titre: tache.titre })}
+        >
+          {faite && <i className="ti ti-check" aria-hidden="true"></i>}
+        </button>
+        <button type="button" className="tq-contenu" onClick={() => ouvrirEdit(tache)}>
+          <span className="tq-titre">{tache.titre}</span>
+          <span className="tq-sous">{sousTitre(tache)}</span>
+        </button>
+        {ech && <span className={`tq-echeance tq-echeance--${ech.ton}`}>{ech.texte}</span>}
+      </li>
+    )
+  }
 
   const inputStyle = {
     border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px',
@@ -882,104 +239,77 @@ function Taches() {
   }
 
   return (
-    <div style={{ padding: '16px 16px 80px' }}>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-        {[{ id: false, label: 'Toutes' }, { id: true, label: 'Mes tâches' }].map(f => (
-          <button key={String(f.id)} onClick={() => setFiltreMes(f.id)} style={{
-            fontSize: 12, fontWeight: 600, padding: '6px 14px', borderRadius: 999, cursor: 'pointer',
-            border: '1px solid var(--border)',
-            background: filtreMes === f.id ? 'var(--primary)' : 'var(--bg-card)',
-            color: filtreMes === f.id ? '#fff' : 'var(--text-secondary)',
-          }}>{f.label}</button>
-        ))}
-      </div>
-
-      {loading && <p style={{ color: 'var(--text-hint)', fontSize: 14 }}>Chargement...</p>}
+    <div className="tq-page">
+      {loading && <p className="nt-aucune">{t('Chargement...')}</p>}
 
       {!loading && taches.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '40px 0' }}>
-          <i className="ti ti-checklist" style={{ fontSize: 40, color: 'var(--text-hint)', display: 'block', marginBottom: 12 }}></i>
-          <p style={{ fontSize: 14, color: 'var(--text-hint)' }}>Aucune tâche pour l'instant.</p>
+        <div className="nt-vide">
+          <i className="ti ti-checklist" aria-hidden="true"></i>
+          <p className="nt-vide-titre">{t('Aucune tâche pour l\'instant')}</p>
+          <p>{t('Touche « Nouvelle tâche » pour en créer une et l\'assigner à un collègue.')}</p>
         </div>
       )}
 
-      {!loading && taches.length > 0 && tachesFiltrees.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '32px 0' }}>
-          <p style={{ fontSize: 14, color: 'var(--text-hint)' }}>Aucune tâche assignée à vous.</p>
-        </div>
-      )}
-
-      {tachesParStatut.map(groupe => groupe.items.length > 0 && (
-        <div key={groupe.id} style={{ marginBottom: 20 }}>
-          <p className="taches-groupe-titre">
-            {groupe.label} ({groupe.items.length})
-          </p>
-          <div className="taches-carte">
-            {groupe.items.map(tache => {
-              const termine = tache.statut === 'termine'
-              // Une tâche terminée n'est plus « en retard » : on n'affiche plus son échéance.
-              const echeance = termine ? null : formatDate(tache.date_echeance)
-              const assigne = tache.assignee_id && membres.find(m => m.user_id === tache.assignee_id)
-              return (
-                <div key={tache.id} className={`tache-ligne ${termine ? 'faite' : ''}`}>
-                  <button
-                    type="button"
-                    className={`tache-case ${termine ? 'cochee' : ''}`}
-                    onClick={() => toggleTermine(tache)}
-                    aria-pressed={termine}
-                    aria-label={termine ? 'Marquer comme à faire' : 'Marquer comme terminée'}
-                  >
-                    {termine && <i className="ti ti-check"></i>}
-                  </button>
-
-                  {/* Contenu cliquable : ouvre la modification */}
-                  <div className="tache-contenu" onClick={() => ouvrirEdit(tache)}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p className="tache-titre">{tache.titre}</p>
-                      {tache.description && <p className="tache-details">{tache.description}</p>}
-                      {!termine && (
-                        <div className="tache-statut">
-                          <BadgeStatut statut={tache.statut} />
-                          {echeance && (
-                            <span className={`tache-echeance ${echeance.rouge ? 'rouge' : echeance.orange ? 'orange' : ''}`}>
-                              <i className="ti ti-calendar" style={{ marginRight: 3 }}></i>{echeance.texte}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {assigne && <PastilleMembre userId={assigne.user_id} nom={assigne.profiles?.nom} avatarUrl={assigne.profiles?.avatar_url} taille={28} />}
-                  </div>
-                </div>
-              )
-            })}
+      {!loading && taches.length > 0 && (
+        <>
+          <div className="nt-entete-liste">
+            <h2 className="nt-section-titre">{t('À faire · {n}', { n: aFaire.length })}</h2>
+            <button type="button" className="nt-lien" aria-pressed={filtreMes} onClick={() => setFiltreMes(v => !v)}>
+              <i className={`ti ${filtreMes ? 'ti-users' : 'ti-user'}`} aria-hidden="true"></i>
+              {filtreMes ? t('Toutes les tâches') : t('Mes tâches')}
+            </button>
           </div>
-        </div>
-      ))}
+          {aFaire.length > 0
+            ? <ul className="tq-liste">{aFaire.map(ligne)}</ul>
+            : <p className="nt-aucune">{filtreMes ? t('Rien à faire pour toi.') : t('Rien à faire. Bravo !')}</p>}
 
-      <button className="btn-fab" onClick={() => setShowForm(true)}>+</button>
+          {faitesSemaine.length > 0 && (
+            <>
+              <h2 className="nt-section-titre tq-section">{t('Faites cette semaine · {n}', { n: faitesSemaine.length })}</h2>
+              <ul className="tq-liste">{faitesSemaine.map(ligne)}</ul>
+            </>
+          )}
+
+          {faitesAvant.length > 0 && (
+            <>
+              <div className="nt-archives">
+                <button type="button" className="nt-archives-bouton" aria-expanded={voirFaites} onClick={() => setVoirFaites(v => !v)}>
+                  <i className={`ti ${voirFaites ? 'ti-chevron-up' : 'ti-history'}`} aria-hidden="true"></i>
+                  {voirFaites ? t('Masquer les tâches faites') : t('Voir les tâches faites ({n})', { n: faitesAvant.length })}
+                </button>
+              </div>
+              {voirFaites && <ul className="tq-liste">{faitesAvant.map(ligne)}</ul>}
+            </>
+          )}
+        </>
+      )}
+
+      <button type="button" className="nt-nouvelle" onClick={() => setShowForm(true)}>
+        <i className="ti ti-plus" aria-hidden="true"></i>
+        {t('Nouvelle tâche')}
+      </button>
 
       {/* Popup: nouvelle tâche */}
       {showForm && (
         <div className="popup-overlay" onClick={() => setShowForm(false)}>
           <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 16 }}>Nouvelle tâche</p>
+            <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 16 }}>{t('Nouvelle tâche')}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <input
-                placeholder="Titre de la tâche *"
+                placeholder={t('Titre de la tâche *')}
                 value={form.titre}
                 onChange={e => setForm(f => ({ ...f, titre: e.target.value }))}
                 style={inputStyle}
               />
               <textarea
-                placeholder="Description (optionnel)"
+                placeholder={t('Description (optionnel)')}
                 value={form.description}
                 onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
                 rows={2}
                 style={{ ...inputStyle, resize: 'none', fontFamily: 'inherit' }}
               />
               <select value={form.assignee_id} onChange={e => setForm(f => ({ ...f, assignee_id: e.target.value }))} style={inputStyle}>
-                <option value="">Assigner à… (optionnel)</option>
+                <option value="">{t('Assigner à… (optionnel)')}</option>
                 {membres.map(m => <option key={m.user_id} value={m.user_id}>{m.profiles?.nom}</option>)}
               </select>
               <div style={{ position: 'relative' }}>
@@ -993,12 +323,12 @@ function Taches() {
                   <span style={{
                     position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
                     fontSize: 14, color: 'var(--text-hint)', pointerEvents: 'none',
-                  }}>Date d'échéance (optionnel)</span>
+                  }}>{t('Date d\'échéance (optionnel)')}</span>
                 )}
               </div>
             </div>
             <div className="popup-actions-centrees" style={{ marginTop: 20 }}>
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => setShowForm(false)}>Annuler</button>
+              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => setShowForm(false)}>{t('Annuler')}</button>
               <button
                 style={{
                   flex: 1, background: 'var(--primary)', color: '#fff', border: 'none',
@@ -1008,7 +338,7 @@ function Taches() {
                 onClick={creerTache}
                 disabled={!form.titre.trim() || saving}
               >
-                {saving ? 'Création...' : 'Créer'}
+                {saving ? t('Création...') : t('Créer')}
               </button>
             </div>
           </div>
@@ -1020,8 +350,8 @@ function Taches() {
         <div className="popup-overlay" onClick={() => { setTacheActive(null); setEditForm(null) }}>
           <div className="popup-card" onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Modifier la tâche</p>
-              <button onClick={() => setConfirmSupprimer(tacheActive.id)} style={{
+              <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{t('Modifier la tâche')}</p>
+              <button onClick={() => setConfirmSupprimer(tacheActive.id)} aria-label={t('Supprimer la tâche')} style={{
                 background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent-red)', fontSize: 18,
               }}>
                 <i className="ti ti-trash"></i>
@@ -1030,20 +360,20 @@ function Taches() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <input
-                placeholder="Titre *"
+                placeholder={t('Titre *')}
                 value={editForm.titre}
                 onChange={e => setEditForm(f => ({ ...f, titre: e.target.value }))}
                 style={inputStyle}
               />
               <textarea
-                placeholder="Description (optionnel)"
+                placeholder={t('Description (optionnel)')}
                 value={editForm.description}
                 onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))}
                 rows={2}
                 style={{ ...inputStyle, resize: 'none', fontFamily: 'inherit' }}
               />
               <select value={editForm.assignee_id} onChange={e => setEditForm(f => ({ ...f, assignee_id: e.target.value }))} style={inputStyle}>
-                <option value="">Assigner à… (optionnel)</option>
+                <option value="">{t('Assigner à… (optionnel)')}</option>
                 {membres.map(m => <option key={m.user_id} value={m.user_id}>{m.profiles?.nom}</option>)}
               </select>
               <div style={{ position: 'relative' }}>
@@ -1057,12 +387,12 @@ function Taches() {
                   <span style={{
                     position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
                     fontSize: 14, color: 'var(--text-hint)', pointerEvents: 'none',
-                  }}>Date d'échéance (optionnel)</span>
+                  }}>{t('Date d\'échéance (optionnel)')}</span>
                 )}
               </div>
 
               <div>
-                <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-hint)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Statut</p>
+                <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-hint)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>{t('Statut')}</p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {STATUTS.map(s => (
                     <button
@@ -1084,16 +414,16 @@ function Taches() {
                 </div>
                 {editForm.statut === 'termine' && tacheActive.modifie_par && (
                   <p style={{ fontSize: 12, color: 'var(--text-hint)', marginTop: 10 }}>
-                    {'Terminé par '}
-                    {membres.find(m => m.user_id === tacheActive.modifie_par)?.profiles?.nom || 'un membre'}
-                    {tacheActive.modifie_le && (' le ' + new Date(tacheActive.modifie_le).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' }))}
+                    {t('Terminé par') + ' '}
+                    {membres.find(m => m.user_id === tacheActive.modifie_par)?.profiles?.nom || t('un membre')}
+                    {tacheActive.modifie_le && (' · ' + new Date(tacheActive.modifie_le).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }))}
                   </p>
                 )}
               </div>
             </div>
 
             <div className="popup-actions-centrees" style={{ marginTop: 20 }}>
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => { setTacheActive(null); setEditForm(null) }}>Annuler</button>
+              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => { setTacheActive(null); setEditForm(null) }}>{t('Annuler')}</button>
               <button
                 style={{
                   flex: 1, background: 'var(--primary)', color: '#fff', border: 'none',
@@ -1103,7 +433,7 @@ function Taches() {
                 onClick={sauvegarderEdit}
                 disabled={!editForm.titre.trim() || saving}
               >
-                {saving ? 'Sauvegarde...' : 'Sauvegarder'}
+                {saving ? t('Sauvegarde...') : t('Sauvegarder')}
               </button>
             </div>
           </div>
@@ -1116,11 +446,11 @@ function Taches() {
           <div className="popup-card" onClick={e => e.stopPropagation()}>
             <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
               <i className="ti ti-trash" style={{ fontSize: 36, color: 'var(--accent-red)', marginBottom: 10, display: 'block' }}></i>
-              <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>Supprimer cette tâche?</p>
+              <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>{t('Supprimer cette tâche ?')}</p>
             </div>
             <div className="popup-actions-centrees">
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => setConfirmSupprimer(null)}>Annuler</button>
-              <button className="btn-supprimer-medicament" style={{ flex: 1 }} onClick={() => supprimerTache(confirmSupprimer)}>Supprimer</button>
+              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => setConfirmSupprimer(null)}>{t('Annuler')}</button>
+              <button className="btn-supprimer-medicament" style={{ flex: 1 }} onClick={() => supprimerTache(confirmSupprimer)}>{t('Supprimer')}</button>
             </div>
           </div>
         </div>
@@ -1186,22 +516,14 @@ function ClocheMini() {
   return (
     <div style={{ position: 'relative' }}>
       <button
+        type="button"
+        className="eq-rond"
         onClick={() => { setOpen(o => !o); if (!open && count > 0) marquerLues() }}
-        style={{
-          background: 'none', border: 'none', cursor: 'pointer', padding: '10px 14px',
-          color: '#fff', fontSize: 20, position: 'relative',
-        }}
+        aria-label={count > 0 ? tn(count, 'Notifications, {n} non lue', 'Notifications, {n} non lues') : t('Notifications')}
+        aria-expanded={open}
       >
-        <i className="ti ti-bell"></i>
-        {count > 0 && (
-          <span style={{
-            position: 'absolute', top: 6, right: 8, background: 'var(--accent-red)',
-            color: '#fff', borderRadius: '50%', width: 16, height: 16,
-            fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            {count > 9 ? '9+' : count}
-          </span>
-        )}
+        <i className="ti ti-bell" aria-hidden="true"></i>
+        {count > 0 && <span className="eq-rond-compte" aria-hidden="true">{count > 9 ? '9+' : count}</span>}
       </button>
 
       {open && (
@@ -1214,11 +536,11 @@ function ClocheMini() {
             overflow: 'hidden',
           }}>
             <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
-              <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Notifications</p>
+              <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{t('Notifications')}</p>
             </div>
             {notifs.length === 0 ? (
               <div style={{ padding: '24px 16px', textAlign: 'center' }}>
-                <p style={{ fontSize: 13, color: 'var(--text-hint)' }}>Aucune notification</p>
+                <p style={{ fontSize: 13, color: 'var(--text-hint)' }}>{t('Aucune notification')}</p>
               </div>
             ) : (
               <div style={{ maxHeight: 320, overflow: 'auto' }}>
@@ -1232,7 +554,7 @@ function ClocheMini() {
                     }}
                   >
                     <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, lineHeight: 1.4 }}>{texteNotification(n)}</p>
-                    <p style={{ fontSize: 11, color: 'var(--text-hint)', margin: '4px 0 0' }}>
+                    <p style={{ fontSize: 12, color: 'var(--text-hint)', margin: '4px 0 0' }}>
                       {new Date(n.created_at).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
@@ -1247,13 +569,28 @@ function ClocheMini() {
 }
 
 // ─── PAGE ÉQUIPE ──────────────────────────────────────────
+function libelleRole(role) {
+  if (role === 'proprietaire') return t('Propriétaire')
+  if (role === 'admin') return t('Admin')
+  return t('Membre')
+}
+
+/* Page de la clinique : bandeau violet (nom, membres, cloche, réglages),
+   deux cartes pour passer du babillard aux tâches, puis leur contenu. */
 export default function Equipe() {
   const [searchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
   // Un ancien lien vers ?tab=notes retombe sur le babillard.
   const [sousOnglet, setSousOnglet] = useState(tabParam === 'taches' ? 'taches' : 'babillard')
-  const { estEquipe, chargement, roleEquipe } = useProfil()
+  const { estEquipe, chargement, roleEquipe, teamId } = useProfil()
+  const { demanderConfirmation } = useContext(NavGuardContext)
   const navigate = useNavigate()
+  const [clinique, setClinique] = useState('')
+  const [membres, setMembres] = useState([])
+  const [resume, setResume] = useState(null)
+  const [aFaire, setAFaire] = useState(null)
+  const [tiroirMembres, setTiroirMembres] = useState(false)
+  const estGestion = roleEquipe === 'proprietaire' || roleEquipe === 'admin'
 
   /* Un lien vers un onglet (notification) l'ouvre aussi quand la page
      est déjà affichée : on suit chaque nouvelle navigation. */
@@ -1264,6 +601,24 @@ export default function Equipe() {
     if (tabParam === 'babillard' || tabParam === 'taches') setSousOnglet(tabParam)
   }
 
+  useEffect(() => {
+    if (!teamId) return
+    let actif = true
+    Promise.all([
+      supabase.from('equipes').select('nom').eq('id', teamId).single(),
+      supabase.from('membres_equipe').select('user_id, role, profiles(nom, avatar_url)').eq('equipe_id', teamId),
+      // Lu avant que le babillard note la visite : garde le compte des nouveaux.
+      chargerResumeEquipe(teamId),
+    ]).then(([{ data: eq }, { data: mems }, res]) => {
+      if (!actif) return
+      setClinique(eq?.nom || '')
+      const ordre = { proprietaire: 0, admin: 1 }
+      setMembres((mems || []).sort((a, b) => (ordre[a.role] ?? 2) - (ordre[b.role] ?? 2) || String(a.profiles?.nom).localeCompare(String(b.profiles?.nom))))
+      setResume(res)
+    })
+    return () => { actif = false }
+  }, [teamId])
+
   if (chargement) return null
 
   if (!estEquipe) {
@@ -1271,53 +626,105 @@ export default function Equipe() {
       <div className="page-calculateurs">
         <div className="calc-form" style={{ textAlign: 'center', padding: '48px 0' }}>
           <i className="ti ti-lock" style={{ fontSize: 48, color: 'var(--accent-gold)', display: 'block', marginBottom: 14 }}></i>
-          <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>Forfait Équipe requis</p>
-          <p style={{ fontSize: 14, color: 'var(--text-hint)' }}>Cette section est réservée au forfait Équipe.</p>
+          <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>{t('Forfait Équipe requis')}</p>
+          <p style={{ fontSize: 14, color: 'var(--text-hint)' }}>{t('Cette section est réservée au forfait Équipe.')}</p>
         </div>
       </div>
     )
   }
 
+  const nbAFaire = aFaire ?? resume?.aFaire ?? 0
+  const nouveaux = resume?.nouveaux ?? 0
+  const visibles = membres.slice(0, 4)
+
+  const cartes = [
+    {
+      id: 'babillard', titre: t('Babillard'), icone: 'ti-pin', ton: 'violet',
+      badge: nouveaux > 0 ? { texte: tn(nouveaux, '{n} nouveau', '{n} nouveaux'), ton: 'peche' } : null,
+    },
+    {
+      id: 'taches', titre: t('Tâches'), icone: 'ti-checklist', ton: 'vert',
+      badge: nbAFaire > 0 ? { texte: t('{n} à faire', { n: nbAFaire }), ton: 'gris' } : null,
+    },
+  ]
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Barre supérieure avec sous-onglets + actions */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--bg-card)', alignItems: 'center' }}>
-        <div style={{ display: 'flex', flex: 1 }}>
-          {SOUS_ONGLETS.map(o => (
-            <button
-              key={o.id}
-              onClick={() => setSousOnglet(o.id)}
-              style={{
-                flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                padding: '10px 4px', fontSize: 11, fontWeight: 600, border: 'none',
-                borderBottom: sousOnglet === o.id ? '2px solid var(--primary)' : '2px solid transparent',
-                background: 'none',
-                color: sousOnglet === o.id ? 'var(--primary)' : 'var(--text-hint)',
-                cursor: 'pointer',
-              }}
-            >
-              <i className={`ti ${o.icone}`} style={{ fontSize: 18 }}></i>
-              {o.label}
-            </button>
-          ))}
-        </div>
-        {/* Accès à la gestion, pour le propriétaire et les admins seulement */}
-        {(roleEquipe === 'proprietaire' || roleEquipe === 'admin') && (
-          <button className="equipe-gerer-btn" onClick={() => navigate('/equipe/gestion')}>
-            <i className="ti ti-users-group" aria-hidden="true"></i>
-            Gérer l'équipe
+    <div className="eq-page">
+      <div className="eq-hero">
+        <div className="eq-hero-barre">
+          <button type="button" className="eq-rond" onClick={() => demanderConfirmation(() => navigate(-1))} aria-label={t('Retour')}>
+            <i className="ti ti-arrow-left" aria-hidden="true"></i>
           </button>
-        )}
-        <div style={{ display: 'flex', alignItems: 'center', background: 'var(--primary)', borderRadius: '0 0 0 12px', marginTop: -14 }}>
-          <ClocheMini />
+          <div className="eq-hero-actions">
+            <ClocheMini />
+            {estGestion && (
+              <button type="button" className="eq-rond" onClick={() => navigate('/equipe/gestion')} aria-label={t('Gestion de l\'équipe')}>
+                <i className="ti ti-settings" aria-hidden="true"></i>
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="eq-hero-ligne">
+          <h1 className="eq-nom">{clinique || t('Ma clinique')}</h1>
+          {membres.length > 0 && (
+            <button
+              type="button"
+              className="eq-membres"
+              onClick={() => setTiroirMembres(true)}
+              aria-label={tn(membres.length, 'Voir le {n} membre', 'Voir les {n} membres')}
+            >
+              <span className="eq-pile">
+                {visibles.map(m => (
+                  <PastilleMembre key={m.user_id} userId={m.user_id} nom={m.profiles?.nom} avatarUrl={m.profiles?.avatar_url} taille={28} />
+                ))}
+              </span>
+              {membres.length > visibles.length && <span className="eq-plus">+{membres.length - visibles.length}</span>}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Contenu */}
-      <div style={{ flex: 1, overflow: 'auto' }}>
-        {sousOnglet === 'babillard' && <Babillard />}
-        {sousOnglet === 'taches' && <Taches />}
+      <div className="eq-cartes" role="tablist" aria-label={t('Sections de l\'équipe')}>
+        {cartes.map(c => (
+          <button
+            key={c.id}
+            type="button"
+            role="tab"
+            aria-selected={sousOnglet === c.id}
+            className={`eq-carte${sousOnglet === c.id ? ' actif' : ''}`}
+            onClick={() => setSousOnglet(c.id)}
+          >
+            <span className={`eq-carte-icone eq-carte-icone--${c.ton}`}><i className={`ti ${c.icone}`} aria-hidden="true"></i></span>
+            <span className="eq-carte-titre">{c.titre}</span>
+            {c.badge && <span className={`eq-badge eq-badge--${c.badge.ton}`}>{c.badge.texte}</span>}
+          </button>
+        ))}
       </div>
+
+      <div className="eq-contenu">
+        {sousOnglet === 'babillard' && <Babillard />}
+        {sousOnglet === 'taches' && <Taches onCompte={setAFaire} />}
+      </div>
+
+      {tiroirMembres && (
+        <Tiroir titre={tn(membres.length, '{n} membre', '{n} membres')} onFermer={() => setTiroirMembres(false)}>
+          <ul className="eq-liste-membres">
+            {membres.map(m => (
+              <li key={m.user_id}>
+                <PastilleMembre userId={m.user_id} nom={m.profiles?.nom} avatarUrl={m.profiles?.avatar_url} taille={36} />
+                <span className="eq-liste-nom">{m.profiles?.nom || t('Membre')}</span>
+                <span className={`eq-role${m.role === 'proprietaire' ? ' eq-role--proprio' : ''}`}>{libelleRole(m.role)}</span>
+              </li>
+            ))}
+          </ul>
+          {estGestion && (
+            <button type="button" className="nt-lien eq-gerer" onClick={() => navigate('/equipe/gestion')}>
+              <i className="ti ti-settings" aria-hidden="true"></i>
+              {t('Gérer l\'équipe')}
+            </button>
+          )}
+        </Tiroir>
+      )}
     </div>
   )
 }

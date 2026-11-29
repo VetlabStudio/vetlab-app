@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import BadgePro from '../components/BadgePro'
+import WidgetEquipe from '../components/WidgetEquipe'
 import { OUTILS, SECTIONS } from '../data/registre'
 import PopupPro from '../components/PopupPro'
 import ModalInstallation from '../components/ModalInstallation'
@@ -86,7 +87,7 @@ export default function Accueil() {
   const [avatarUrl, setAvatarUrl] = useState(null)
   const [nomClinique, setNomClinique] = useState('')
   const [showProMsg, setShowProMsg] = useState(false)
-  const { estEquipe, teamId, estPro } = useProfil()
+  const { teamId, estPro } = useProfil()
 
   useEffect(() => {
     async function chargerProfil() {
@@ -121,9 +122,7 @@ export default function Accueil() {
            
             <p style={{ fontSize: 14, color: 'var(--text-hint)', margin: 0 }}>{t('Bonjour')}</p>
             <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{prenom || t('Bienvenue')}</h1>
-             {estEquipe && nomClinique && (
-              <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: 1, margin: '0 0 2px 0' }}>{nomClinique}</p>
-            )}
+            {/* Le nom de la clinique est dans le widget Équipe, juste en dessous. */}
           </div>
         </div>
         <ClocheMiniAccueil />
@@ -134,6 +133,9 @@ export default function Accueil() {
         <i className="ti ti-search" aria-hidden="true"></i>
         <span>{t('Rechercher un outil ou un médicament')}</span>
       </button>
+
+      {/* CLINIQUE (forfait Équipe) */}
+      <WidgetEquipe nomClinique={nomClinique} />
 
       {/* BOÎTE À OUTILS */}
       <section className="accueil-v2-section">

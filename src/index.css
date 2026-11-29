@@ -14720,3 +14720,933 @@ button.perso-etape-num { cursor: pointer; }
   text-align: center;
   color: var(--text-secondary);
 }
+
+/* ─── BABILLARD (même style que les notes) ───── */
+
+.nt-page--babillard {
+  padding-top: 14px;
+}
+
+.nt-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nt-section-titre {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-hint);
+}
+
+.nt-section-titre .ti {
+  font-size: 15px;
+}
+
+.nt-carte-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nt-carte-date .ti {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.nt-carte--attenuee {
+  opacity: 0.7;
+}
+
+.nt-mention {
+  font-weight: 700;
+  color: var(--violet-action);
+}
+
+.nt-archives {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.nt-archives-bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hint);
+  cursor: pointer;
+}
+
+/* Éditeur : actions du menu, lecture seule, suggestions @ */
+.nt-ed-menu-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nt-ed-menu-titre + .nt-ed-couleurs + .nt-ed-menu-aide + .nt-ed-menu-action,
+.nt-ed-menu-aide + .nt-ed-menu-action {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.nt-ed-menu > .nt-ed-menu-action:first-child + .nt-ed-menu-supprimer,
+.nt-ed-menu > .nt-ed-menu-supprimer:first-child {
+  margin-top: 0;
+}
+
+.nt-ed-menu > .nt-ed-menu-supprimer:first-child {
+  border-top: none;
+  padding-top: 2px;
+}
+
+.nt-ed-titre--lecture {
+  margin: 0;
+}
+
+.nt-ed-etiquette-lecture {
+  margin: -4px 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.nt-ed-texte--lecture {
+  min-height: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.nt-ed-mentions {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(33, 48, 88, 0.12);
+}
+
+.nt-ed-mention {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 10px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nt-ed-mention:hover,
+.nt-ed-mention:focus-visible {
+  background: var(--accent-light);
+}
+
+.nt-ed-mention-nom {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--violet-action);
+}
+
+.nt-ed-mention-detail {
+  font-size: 12px;
+  color: var(--text-hint);
+}
+
+/* ─── ÉQUIPE : bandeau, cartes, membres ─────── */
+
+:root {
+  --violet-fonce: #3E2C86;
+}
+
+.eq-page {
+  min-height: 100%;
+  background: #F6F4FB;
+}
+
+.eq-hero {
+  position: relative;
+  overflow: hidden;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 56px;
+  background: var(--violet-fonce);
+  color: #fff;
+}
+
+/* Anneau décoratif, comme sur l'accueil */
+.eq-hero::before {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -50px;
+  width: 190px;
+  height: 190px;
+  border: 24px solid rgba(255, 255, 255, 0.07);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.eq-hero-barre {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.eq-hero-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.eq-rond {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.14);
+  border: none;
+  border-radius: 50%;
+  font-size: 19px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.eq-rond-compte {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  background: #FFB199;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5A2414;
+}
+
+.eq-hero-ligne {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.eq-nom {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.eq-membres {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 4px 6px 4px 4px;
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
+  border-radius: 999px;
+  font-family: var(--font);
+  color: #fff;
+  cursor: pointer;
+}
+
+.eq-pile {
+  display: flex;
+}
+
+.eq-pile .pastille-membre {
+  border: 2px solid var(--violet-fonce);
+  color: var(--primary);
+}
+
+.eq-pile .pastille-membre + .pastille-membre {
+  margin-left: -8px;
+}
+
+.eq-plus {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.eq-cartes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: -40px;
+  padding: 0 16px;
+}
+
+.eq-carte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  background: #fff;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  box-shadow: 0 6px 16px rgba(33, 48, 88, 0.12);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.eq-carte.actif {
+  border-color: var(--violet-action);
+}
+
+.eq-carte-icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 18px;
+}
+
+.eq-carte-icone--violet {
+  background: #EEE9F8;
+  color: var(--violet-action);
+}
+
+.eq-carte-icone--vert {
+  background: #E3F4EC;
+  color: #1D7556;
+}
+
+.eq-carte-titre {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.eq-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.eq-badge--peche {
+  background: #FFE1D6;
+  color: #A8452A;
+}
+
+.eq-badge--gris {
+  background: #EDEBF3;
+  color: var(--text-hint);
+}
+
+.eq-contenu .nt-page {
+  padding-top: 16px;
+}
+
+.eq-liste-membres {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eq-liste-membres li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.eq-liste-nom {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.eq-role {
+  padding: 3px 10px;
+  background: #EDEBF3;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-hint);
+}
+
+.eq-role--proprio {
+  background: #EEE9F8;
+  color: var(--violet-action);
+}
+
+.eq-gerer {
+  align-self: flex-start;
+}
+
+/* Liste du babillard */
+.nt-entete-liste {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nt-entete-liste .nt-section-titre {
+  margin: 0;
+}
+
+.nt-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--violet-action);
+  cursor: pointer;
+}
+
+.nt-recherche-fermer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -8px;
+  padding: 0;
+  background: none;
+  border: none;
+  font-size: 17px;
+  color: var(--text-hint);
+  cursor: pointer;
+}
+
+.nt-section-titre--petit {
+  font-size: 12.5px;
+}
+
+.nt-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nt-carte--message {
+  padding: 12px 14px;
+}
+
+.nt-carte-auteur {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding-right: 22px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.nt-carte-auteur .ti-pin {
+  font-size: 14px;
+}
+
+.nt-carte-auteur-nom {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nt-carte-auteur-date {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-hint);
+}
+
+.nt-nouveau {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-right: -2px;
+  border-radius: 50%;
+  background: var(--violet-action);
+}
+
+.nt-carte--message .nt-carte-titre {
+  margin-top: 2px;
+  padding-right: 0;
+}
+
+/* ─── TÂCHES ─────────────────────────────────── */
+
+.tq-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 16px calc(var(--fluido-nav-h) + 96px);
+}
+
+.tq-section {
+  margin-top: 10px;
+}
+
+.tq-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tq-ligne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #ECE9F4;
+  border-radius: 12px;
+}
+
+.tq-case {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: #fff;
+  border: 2px solid #B9B4CC;
+  border-radius: 7px;
+  font-size: 15px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.tq-case.cochee {
+  background: #1D7556;
+  border-color: #1D7556;
+}
+
+.tq-contenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tq-titre {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.tq-sous {
+  font-size: 12px;
+  color: var(--text-hint);
+}
+
+.tq-ligne.faite .tq-titre {
+  color: var(--text-hint);
+  text-decoration: line-through;
+}
+
+.tq-echeance {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tq-echeance--retard {
+  background: #FFE1D6;
+  color: #A8452A;
+}
+
+.tq-echeance--bientot {
+  background: #FBF1B8;
+  color: #73620A;
+}
+
+.tq-echeance--plus {
+  background: #EDEBF3;
+  color: var(--text-hint);
+}
+
+/* ─── WIDGET ÉQUIPE (accueil) ───────────────── */
+
+.weq {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--violet-fonce);
+  border-radius: 18px;
+  box-shadow: 0 8px 22px rgba(62, 44, 134, 0.25);
+  color: #fff;
+}
+
+.weq::before {
+  content: '';
+  position: absolute;
+  top: -50px;
+  right: -40px;
+  width: 160px;
+  height: 160px;
+  border: 22px solid rgba(255, 255, 255, 0.07);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.weq-tete {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.weq-forfait {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 3px 9px;
+  background: #F8F0B8;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5B4A00;
+}
+
+.weq-nom {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weq-tete > .ti {
+  font-size: 18px;
+  opacity: 0.8;
+}
+
+.weq-tuiles {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.weq-tuile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
+  border-radius: 12px;
+  font-family: var(--font);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.weq-tuile > .ti {
+  flex-shrink: 0;
+  font-size: 18px;
+  opacity: 0.9;
+}
+
+.weq-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.weq-texte b {
+  font-size: 20px;
+  line-height: 1.05;
+}
+
+.weq-texte--calme {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.weq-retard {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 1px 7px;
+  background: #FFE1D6;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #A8452A;
+}
+
+.weq-point {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  background: #FFB199;
+  border-radius: 50%;
+}
+
+/* ─── GESTION DE L'ÉQUIPE (réorganisée) ─────── */
+
+.eqg-carte {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #ECE9F4;
+  border-radius: 14px;
+}
+
+.eqg-clinique .equipe-bandeau-logo {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: #E3F4EC;
+  font-size: 22px;
+  color: #1D7556;
+}
+
+.eqg-textes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.eqg-textes b {
+  font-size: 15px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.eqg-textes small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-hint);
+}
+
+.eqg-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 2px -6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-hint);
+}
+
+.eqg-sieges {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.eqg-sieges.plein {
+  color: #A8452A;
+  font-weight: 700;
+}
+
+.eqg-inviter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  background: none;
+  border: 1.5px dashed #C9C0E6;
+  border-radius: 14px;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--violet-action);
+  text-align: left;
+  cursor: pointer;
+}
+
+.eqg-inviter-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid #C9C0E6;
+  border-radius: 50%;
+}
+
+.eqg-inviter small {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-hint);
+}
+
+.eqg-accordeon {
+  background: #EEE9F8;
+  border-radius: 14px;
+}
+
+.eqg-accordeon summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  list-style: none;
+  cursor: pointer;
+}
+
+.eqg-accordeon summary::-webkit-details-marker {
+  display: none;
+}
+
+.eqg-chevron {
+  margin-left: auto;
+  color: var(--text-hint);
+  transition: transform 0.15s;
+}
+
+.eqg-accordeon[open] .eqg-chevron {
+  transform: rotate(180deg);
+}
+
+.eqg-accordeon ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0 16px 14px 40px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.eqg-sensible {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+}
+
+.eqg-sensible-tete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.eqg-sensible-tete > .ti {
+  color: var(--text-hint);
+}
+
+.eqg-couronne {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  background: #FFF3D6;
+  border-radius: 12px;
+  font-size: 22px;
+  color: #94641F;
+}
+
+.eqg-sensible-corps {
+  padding: 0 14px 14px;
+}
+
+.eqg-sensible-corps .equipe-reglages-section {
+  padding: 0;
+  border: none;
+}

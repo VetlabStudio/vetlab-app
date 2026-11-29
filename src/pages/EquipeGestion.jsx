@@ -6,6 +6,7 @@ import { useProfil } from '../context/ProfilContext'
 import SuggestionCourriel from '../components/SuggestionCourriel'
 import { suggererCourriel } from '../lib/suggestionCourriel'
 import { useSuggestionCourriel } from '../hooks/useSuggestionCourriel'
+import PastilleMembre from '../components/PastilleMembre'
 
 const BUCKET_LOGOS = 'logos-cliniques'
 const TAILLE_MAX_LOGO = 2 * 1024 * 1024 // 2 Mo
@@ -110,8 +111,9 @@ export default function EquipeGestion() {
   const [transfertEnAttente, setTransfertEnAttente] = useState(null)
   const location = useLocation()
   const [aideTransfert] = useState(Boolean(location.state?.aideTransfert))
-  // Arrivée depuis « Supprimer le compte » : les réglages s'ouvrent sur le transfert.
-  const [reglagesOuverts, setReglagesOuverts] = useState(aideTransfert)
+  const [reglagesOuverts, setReglagesOuverts] = useState(false)
+  // Arrivée depuis « Supprimer le compte » : la zone du transfert s'ouvre.
+  const [proprieteOuverte, setProprieteOuverte] = useState(aideTransfert)
   const sectionPropriete = useRef(null)
 
   const [editNomClinique, setEditNomClinique] = useState(false)
@@ -154,7 +156,7 @@ export default function EquipeGestion() {
       supabase.from('transferts_propriete').select('id, cible_id, cree_le').eq('equipe_id', teamId).eq('statut', 'en_attente').maybeSingle(),
     ])
 
-    if (eqErreur || memErreur) signaler('erreur', "Impossible de charger l'équipe. Vérifiez votre connexion.")
+    if (eqErreur || memErreur) signaler('erreur', "Impossible de charger l'équipe. Vérifie ta connexion.")
 
     setEquipe(eq || null)
     setMembres(mems || [])
@@ -170,7 +172,7 @@ export default function EquipeGestion() {
     if (!fichier) return
 
     if (!TYPES_LOGO.includes(fichier.type)) {
-      signaler('erreur', 'Format non accepté. Utilisez un PNG, un JPG, un SVG ou un WebP.')
+      signaler('erreur', 'Format non accepté. Utilise un PNG, un JPG, un SVG ou un WebP.')
       return
     }
     if (fichier.size > TAILLE_MAX_LOGO) {
@@ -195,7 +197,7 @@ export default function EquipeGestion() {
       if (erreurMaj) throw erreurMaj
 
       setEquipe(prev => ({ ...prev, logo_url: url }))
-      signaler('succes', 'Logo mis à jour. Il apparaîtra sur vos prochains PDF.')
+      signaler('succes', 'Logo mis à jour. Il apparaîtra sur tes prochains PDF.')
     } catch (err) {
       signaler('erreur', `Le logo n'a pas pu être envoyé. ${traduireErreur(err, '')}`.trim())
     } finally {
@@ -501,31 +503,30 @@ export default function EquipeGestion() {
         </div>
       )}
 
-      {/* ═══ BANDEAU DE LA CLINIQUE ═══
-           Le titre de la page ne dit pas de quelle clinique il s'agit.
-           L'engrenage ouvre les réglages juste en dessous : nom, logo
-           et, pour le propriétaire, le transfert de propriété. */}
-      <div className="equipe-bandeau">
+      {/* ═══ CLINIQUE ═══
+           « Modifier » ouvre le nom et le logo juste en dessous. */}
+      <div className="eqg-carte eqg-clinique">
         <span className="equipe-bandeau-logo">
           {equipe?.logo_url
             ? <img src={equipe.logo_url} alt="" />
             : <i className="ti ti-building-hospital"></i>}
         </span>
-        <span className="equipe-bandeau-nom">{equipe?.nom || 'Clinique'}</span>
+        <span className="eqg-textes">
+          <b>{equipe?.nom || 'Clinique'}</b>
+          <small>{equipe?.logo_url ? 'Logo affiché sur tes PDF' : 'Ajoute ton logo pour tes PDF'}</small>
+        </span>
         <button
           type="button"
-          className={`equipe-bandeau-reglages ${reglagesOuverts ? 'ouvert' : ''}`}
+          className="nt-lien"
           onClick={() => setReglagesOuverts(o => !o)}
           aria-expanded={reglagesOuverts}
           aria-controls="reglages-clinique"
-          aria-label="Réglages de la clinique"
-          title="Réglages de la clinique"
         >
-          <i className="ti ti-settings" aria-hidden="true"></i>
+          {reglagesOuverts ? 'Fermer' : <><i className="ti ti-pencil" aria-hidden="true"></i>Modifier</>}
         </button>
       </div>
 
-      {/* ═══ RÉGLAGES DE LA CLINIQUE (sous le bandeau) ═══ */}
+      {/* ═══ NOM ET LOGO (sous la carte de la clinique) ═══ */}
       {reglagesOuverts && (
         <div className="equipe-reglages" id="reglages-clinique">
           <div className="equipe-reglages-section">
@@ -565,7 +566,7 @@ export default function EquipeGestion() {
             </div>
 
             <p className="equipe-aide">
-              Le logo remplace le symbole Adjuvet en haut de vos PDF. Utilisez un PNG, JPG ou SVG, 2 Mo maximum.
+              Le logo remplace le symbole Adjuvet en haut de tes PDF. Utilise un PNG, JPG ou SVG, 2 Mo maximum.
               Un logo carré sur fond blanc ou transparent donne le meilleur résultat.
             </p>
 
@@ -589,76 +590,18 @@ export default function EquipeGestion() {
             </div>
           </div>
 
-          {estProprietaire && (
-            <div ref={sectionPropriete} className="equipe-reglages-section">
-              <span className="equipe-carte-titre">Propriété de la clinique</span>
-              <p style={{ fontSize: 14, color: 'var(--text-primary)', margin: 0 }}>
-                Propriétaire : <strong>vous</strong>
-              </p>
-
-              {aideTransfert && !transfertEnAttente && (
-                <div className="equipe-avertissement">
-                  <p>
-                    Pour supprimer votre compte sans toucher aux données de la clinique, transférez
-                    d'abord la propriété à un membre de l'équipe.
-                  </p>
-                </div>
-              )}
-
-              {transfertEnAttente ? (
-                <div className="equipe-avertissement">
-                  <span className="equipe-carte-titre">Transfert en attente</span>
-                  <p>
-                    {membres.find(m => m.user_id === transfertEnAttente.cible_id)?.profiles?.nom || 'Le membre choisi'} doit
-                    accepter et entrer sa carte de crédit. La demande expire le {formaterDateLongue(finTransfert(transfertEnAttente))}.
-                  </p>
-                  <button className="equipe-lien danger" onClick={annulerTransfert}>Annuler la demande</button>
-                </div>
-              ) : membres.some(m => m.user_id !== userId) ? (
-                <>
-                  <p className="equipe-aide" style={{ margin: 0 }}>
-                    La personne choisie entrera sa propre carte : l'abonnement passera à son nom et le
-                    vôtre s'arrêtera à la fin de la période déjà payée. Vous resterez dans l'équipe comme admin.
-                  </p>
-                  <button className="equipe-btn-secondaire" onClick={() => setShowTransfertModal(true)}>
-                    <i className="ti ti-arrows-exchange"></i> Transférer la propriété
-                  </button>
-                </>
-              ) : (
-                <p className="equipe-aide" style={{ margin: 0 }}>
-                  Pour transférer la propriété, invitez d'abord la personne qui deviendra propriétaire.
-                </p>
-              )}
-            </div>
-          )}
         </div>
       )}
 
-      {/* ═══ SIÈGES ═══ */}
-      {equipe?.max_membres && (
-        <div className={`equipe-sieges ${plein ? 'plein' : ''}`}>
-          <span className="equipe-sieges-cle">Sièges</span>
-          <p className="equipe-sieges-valeur">
-            {occupes} sur {equipe.max_membres}
-            <em>{plein ? 'occupés' : `· ${siegesRestants} libre${siegesRestants > 1 ? 's' : ''}`}</em>
-          </p>
-          <div className="equipe-sieges-jauge">
-            <span style={{ width: `${Math.min(100, (occupes / equipe.max_membres) * 100)}%` }} />
-          </div>
-
-          {plein && estProprietaire && (
-            <button className="equipe-sieges-btn" onClick={() => navigate('/abonnement')}>
-              <i className="ti ti-arrow-up-circle"></i> Ajouter des sièges
-            </button>
-          )}
-
-          <p className="equipe-sieges-note">
-            {membres.length} membre{membres.length > 1 ? 's' : ''} actif{membres.length > 1 ? 's' : ''}
-            {invitationsVives.length > 0 && ` et ${invitationsVives.length} invitation${invitationsVives.length > 1 ? 's' : ''} en attente`}.
-            {invitationsVives.length > 0 && " Une invitation réserve un siège tant qu'elle n'est pas annulée."}
-          </p>
-        </div>
-      )}
+      {/* ═══ MEMBRES ═══ */}
+      <div className="eqg-section">
+        <span>Membres</span>
+        {equipe?.max_membres && (
+          <span className={`eqg-sieges${plein ? ' plein' : ''}`}>
+            {occupes} sur {equipe.max_membres} sièges{plein ? ' · complet' : ` · ${siegesRestants} libre${siegesRestants > 1 ? 's' : ''}`}
+          </span>
+        )}
+      </div>
 
       {/* ═══ RECHERCHE ═══ */}
       {afficherRecherche && (
@@ -693,15 +636,11 @@ export default function EquipeGestion() {
             const gerable = m.role !== 'proprietaire' && !cestMoi
             return (
               <div key={ligne.cle} className="equipe-membre">
-                <div className="equipe-membre-avatar">
-                  {m.profiles?.avatar_url
-                    ? <img src={m.profiles.avatar_url} alt="" />
-                    : (m.profiles?.nom || '?').trim().charAt(0).toUpperCase()}
-                </div>
+                <PastilleMembre userId={m.user_id} nom={m.profiles?.nom} avatarUrl={m.profiles?.avatar_url} taille={40} />
                 <div className="equipe-membre-textes">
                   <span className="equipe-membre-nom">
                     {m.profiles?.nom || 'Sans nom'}
-                    {cestMoi && <span className="equipe-membre-moi">vous</span>}
+                    {cestMoi && <span className="equipe-membre-moi">toi</span>}
                   </span>
                   {m.profiles?.email && (
                     <span className="equipe-membre-mail">{m.profiles.email}</span>
@@ -752,18 +691,109 @@ export default function EquipeGestion() {
       </div>
 
       <button
-        className="equipe-btn-primaire"
-        style={{ marginTop: 14 }}
+        type="button"
+        className="eqg-inviter"
         onClick={() => plein ? navigate('/abonnement') : setShowInviteModal(true)}
       >
-        <i className={`ti ti-${plein ? 'arrow-up-circle' : 'user-plus'}`}></i>
-        {plein ? 'Ajouter des sièges pour inviter' : 'Inviter une personne'}
+        <span className="eqg-inviter-plus"><i className={`ti ti-${plein ? 'arrow-up' : 'plus'}`} aria-hidden="true"></i></span>
+        {plein ? (estProprietaire ? 'Ajouter des sièges pour inviter' : 'Tous les sièges sont occupés') : 'Inviter une personne'}
+        {!plein && equipe?.max_membres && (
+          <small>{siegesRestants} siège{siegesRestants > 1 ? 's' : ''} libre{siegesRestants > 1 ? 's' : ''}</small>
+        )}
       </button>
+      {invitationsVives.length > 0 && (
+        <p className="equipe-aide" style={{ margin: '2px 2px 0' }}>
+          Une invitation réserve un siège tant qu'elle n'est pas acceptée ou annulée.
+        </p>
+      )}
 
-      <p className="equipe-aide" style={{ marginTop: 10 }}>
-        Un admin peut inviter, retirer et changer les rôles. Un membre consulte les protocoles et les
-        monographies de l'équipe sans pouvoir les modifier.
-      </p>
+      {/* ═══ À SAVOIR ═══ */}
+      <div className="eqg-section"><span>À savoir</span></div>
+      <details className="eqg-accordeon">
+        <summary>
+          <i className="ti ti-shield" aria-hidden="true"></i>
+          Rôles : propriétaire, admin, membre
+          <i className="ti ti-chevron-down eqg-chevron" aria-hidden="true"></i>
+        </summary>
+        <ul>
+          <li><b>Propriétaire</b> : gère l'abonnement et peut transférer la clinique.</li>
+          <li><b>Admin</b> : invite, retire et change les rôles ; épingle au babillard.</li>
+          <li><b>Membre</b> : consulte les protocoles et les monographies de l'équipe sans pouvoir les modifier.</li>
+        </ul>
+      </details>
+
+      {/* ═══ ZONE SENSIBLE ═══ */}
+      {estProprietaire && (
+        <>
+          <div className="eqg-section"><span>Zone sensible</span></div>
+          <div className="eqg-carte eqg-sensible" ref={sectionPropriete}>
+            <button
+              type="button"
+              className="eqg-sensible-tete"
+              onClick={() => setProprieteOuverte(o => !o)}
+              aria-expanded={proprieteOuverte}
+            >
+              <span className="eqg-couronne"><i className="ti ti-crown" aria-hidden="true"></i></span>
+              <span className="eqg-textes">
+                <b>Transférer la propriété</b>
+                <small>
+                  {transfertEnAttente
+                    ? 'Un transfert est en attente.'
+                    : membres.some(m => m.user_id !== userId)
+                      ? 'L\'abonnement passera au nom de la personne choisie.'
+                      : 'Invite d\'abord la future personne propriétaire.'}
+                </small>
+              </span>
+              <i className={`ti ti-chevron-${proprieteOuverte ? 'up' : 'down'}`} aria-hidden="true"></i>
+            </button>
+            {proprieteOuverte && (
+              <div className="eqg-sensible-corps">
+          {estProprietaire && (
+            <div className="equipe-reglages-section">
+              <p style={{ fontSize: 14, color: 'var(--text-primary)', margin: 0 }}>
+                Propriétaire : <strong>toi</strong>
+              </p>
+
+              {aideTransfert && !transfertEnAttente && (
+                <div className="equipe-avertissement">
+                  <p>
+                    Pour supprimer ton compte sans toucher aux données de la clinique, transfère
+                    d'abord la propriété à un membre de l'équipe.
+                  </p>
+                </div>
+              )}
+
+              {transfertEnAttente ? (
+                <div className="equipe-avertissement">
+                  <span className="equipe-carte-titre">Transfert en attente</span>
+                  <p>
+                    {membres.find(m => m.user_id === transfertEnAttente.cible_id)?.profiles?.nom || 'Le membre choisi'} doit
+                    accepter et entrer sa carte de crédit. La demande expire le {formaterDateLongue(finTransfert(transfertEnAttente))}.
+                  </p>
+                  <button className="equipe-lien danger" onClick={annulerTransfert}>Annuler la demande</button>
+                </div>
+              ) : membres.some(m => m.user_id !== userId) ? (
+                <>
+                  <p className="equipe-aide" style={{ margin: 0 }}>
+                    La personne choisie entrera sa propre carte : l'abonnement passera à son nom et le
+                    tien s'arrêtera à la fin de la période déjà payée. Tu resteras dans l'équipe comme admin.
+                  </p>
+                  <button className="equipe-btn-secondaire" onClick={() => setShowTransfertModal(true)}>
+                    <i className="ti ti-arrows-exchange"></i> Transférer la propriété
+                  </button>
+                </>
+              ) : (
+                <p className="equipe-aide" style={{ margin: 0 }}>
+                  Pour transférer la propriété, invite d'abord la personne qui deviendra propriétaire.
+                </p>
+              )}
+            </div>
+          )}
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
       {/* ═══ POPUP GESTION D'UN MEMBRE ═══ */}
       {membreGere && (
@@ -988,8 +1018,8 @@ export default function EquipeGestion() {
                   <span className="equipe-carte-titre">Facturation</span>
                   <p>
                     Le transfert se fera seulement quand {cibleTransfert.profiles?.nom} aura entré sa propre
-                    carte de crédit. L'abonnement de la clinique passera alors à son nom, et le vôtre
-                    s'arrêtera à la fin de la période déjà payée, sans autre prélèvement. Vous deviendrez admin.
+                    carte de crédit. L'abonnement de la clinique passera alors à son nom, et le tien
+                    s'arrêtera à la fin de la période déjà payée, sans autre prélèvement. Tu deviendras admin.
                   </p>
                 </div>
 

@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { t } from '../lib/i18n'
 import { correspond } from '../lib/recherche'
-import { couleursEtiquettes, couleurCoin, couleurTexte, nomEtiquette, dateRelative, PAPIER } from '../lib/notes'
+import { couleursEtiquettes, nomEtiquette, PAPIER } from '../lib/notes'
 import EditeurNote from '../components/EditeurNote'
+import CarteNote, { GrilleNotes } from '../components/CarteNote'
 
 /* Notes personnelles : recherche, filtres par étiquette (avec compteur),
    grille décalée où chaque note prend la hauteur de son texte, la plus
@@ -13,26 +14,6 @@ import EditeurNote from '../components/EditeurNote'
 
 const TOUTES = '__toutes'
 const SANS = '__sans'
-
-/* Grille décalée sur deux colonnes : chaque note va dans la colonne la
-   moins haute, ce qui garde l'ordre de lecture (gauche, droite, puis
-   en descendant) sans laisser de trou sous une note courte. */
-function hauteurEstimee(note) {
-  const titre = Math.ceil(((note.titre || '').length || 10) / 16)
-  const texte = Math.min(6, Math.ceil((note.contenu || '').length / 24))
-  return 50 + titre * 20 + texte * 18 + (nomEtiquette(note) ? 26 : 0)
-}
-
-function enColonnes(notes) {
-  const colonnes = [[], []]
-  const hauteurs = [0, 0]
-  for (const n of notes) {
-    const c = hauteurs[0] <= hauteurs[1] ? 0 : 1
-    colonnes[c].push(n)
-    hauteurs[c] += hauteurEstimee(n)
-  }
-  return colonnes
-}
 
 export default function Notes({ noteInitiale = null }) {
   const navigate = useNavigate()
@@ -86,7 +67,6 @@ export default function Notes({ noteInitiale = null }) {
     if (!recherche.trim()) return true
     return correspond(n.titre, recherche) || correspond(n.contenu, recherche) || correspond(nom, recherche)
   })
-  const colonnes = enColonnes(visibles)
 
   function fermerEditeur() {
     setEditeur(null)
@@ -175,30 +155,10 @@ export default function Notes({ noteInitiale = null }) {
       ) : visibles.length === 0 ? (
         <p className="nt-aucune">{t('Aucune note ne correspond à ta recherche.')}</p>
       ) : (
-        <div className="nt-grille">
-          {colonnes.map((col, i) => (
-            <div key={i} className="nt-colonne">
-              {col.map(note => {
-                const nom = nomEtiquette(note)
-                const coin = couleurCoin(note, carte)
-                return (
-                  <button
-                    key={note.id}
-                    type="button"
-                    className={`nt-carte${coin ? ' nt-carte--coin' : ''}`}
-                    style={coin ? { '--nt-coin': coin } : undefined}
-                    onClick={() => setEditeur({ note })}
-                  >
-                    <span className={`nt-carte-titre${note.titre ? '' : ' nt-carte-titre--vide'}`}>{note.titre || t('Sans titre')}</span>
-                    {nom && <span className="nt-carte-etiquette" style={{ color: couleurTexte(coin) }}>{nom}</span>}
-                    {note.contenu && <span className="nt-carte-texte">{note.contenu}</span>}
-                    <span className="nt-carte-date">{dateRelative(note.updated_at || note.created_at)}</span>
-                  </button>
-                )
-              })}
-            </div>
-          ))}
-        </div>
+        <GrilleNotes
+          notes={visibles}
+          rendreCarte={note => <CarteNote key={note.id} note={note} carte={carte} onOuvrir={n => setEditeur({ note: n })} />}
+        />
       )}
 
       <button type="button" className="nt-nouvelle" onClick={() => setEditeur({ note: null })}>

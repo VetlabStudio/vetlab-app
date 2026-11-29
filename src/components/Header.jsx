@@ -25,7 +25,8 @@ export default function Header() {
     if (element && titreRecent) noterRecent({ ...element, titre: titreRecent })
   }, [element?.route, element?.type, element?.cle, titreRecent]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (location.pathname === '/accueil' || location.pathname === '/recherche') return null
+  // Ces pages ont leur propre en-tête (bandeau de l'accueil, recherche, bandeau de l'équipe).
+  if (['/accueil', '/recherche', '/equipe'].includes(location.pathname)) return null
 
   // Formulaires qui se ferment avec un X plutôt qu'une flèche de retour.
   const fermeture = ['/drogues/ajouter'].includes(location.pathname)
