@@ -6,17 +6,13 @@ import { NavGuardContext } from '../context/NavigationContext'
 import Babillard from '../components/Babillard'
 import PastilleMembre from '../components/PastilleMembre'
 import Tiroir from '../components/Tiroir'
+import TiroirTache from '../components/TiroirTache'
 import { texteNotification } from '../lib/activiteEquipe'
 import { chargerResumeEquipe, joursAvantEcheance, cetteSemaine } from '../lib/equipe'
 import { t, tn, locale } from '../lib/i18n'
+import { cleRecherche } from '../lib/recherche'
 
 // ─── TÂCHES ───────────────────────────────────────────────
-const STATUTS = [
-  { id: 'todo', label: t('À faire'), couleur: '#666', bg: 'var(--bg-secondary)', icone: 'ti-circle' },
-  { id: 'en_cours', label: t('En cours'), couleur: '#1976D2', bg: '#E3F2FD', icone: 'ti-clock' },
-  { id: 'termine', label: t('Terminé'), couleur: '#388E3C', bg: '#E8F5E9', icone: 'ti-circle-check' },
-]
-
 /* Échéance d'une tâche à faire : texte et ton de la pastille. */
 function echeance(dateEcheance) {
   const j = joursAvantEcheance(dateEcheance)
@@ -41,12 +37,7 @@ function Taches({ onCompte }) {
   // Sans clinique, rien à charger.
   const loading = Boolean(teamId) && chargementEnCours
   const [userId, setUserId] = useState(null)
-  const [showForm, setShowForm] = useState(false)
-  const [tacheActive, setTacheActive] = useState(null)
-  const [editForm, setEditForm] = useState(null)
-  const [confirmSupprimer, setConfirmSupprimer] = useState(null)
-  const [form, setForm] = useState({ titre: '', description: '', assignee_id: '', date_echeance: '' })
-  const [saving, setSaving] = useState(false)
+  const [tiroir, setTiroir] = useState(null) // { tache } ; tache null = nouvelle
   const [filtreMes, setFiltreMes] = useState(false)
 
   // Incrémenté pour relire les tâches (temps réel ou après une action).
@@ -66,7 +57,7 @@ function Taches({ onCompte }) {
 
       const { data: mems } = await supabase
         .from('membres_equipe')
-        .select('user_id, profiles(nom, avatar_url)')
+        .select('user_id, role, profiles(nom, avatar_url)')
         .eq('equipe_id', teamId)
 
       if (!actif) return
@@ -105,83 +96,58 @@ function Taches({ onCompte }) {
     setTaches(prev => prev.map(t => t.id === tache.id ? { ...t, statut: nouveauStatut, modifie_par: user.id, modifie_le: maintenant } : t))
   }
 
-  async function creerTache() {
-    if (!form.titre.trim()) return
-    setSaving(true)
+  // Avertit la personne assignée (sauf soi-même) par une notification.
+  async function avertir(assigneeId, tacheId, user) {
+    if (!assigneeId || assigneeId === user.id) return
+    await supabase.functions.invoke('send-notification', {
+      body: { recipients: [assigneeId], type: 'tache_assignee', reference_type: 'tache', reference_id: tacheId || null },
+    })
+  }
+
+  async function creerTache(valeurs) {
     const { data: { user } } = await supabase.auth.getUser()
-    const { data: newTache } = await supabase.from('taches').insert({
+    const { data: nouvelle, error } = await supabase.from('taches').insert({
       team_id: teamId,
-      titre: form.titre.trim(),
-      description: form.description.trim() || null,
-      assignee_id: form.assignee_id || null,
-      date_echeance: form.date_echeance || null,
+      ...valeurs,
       statut: 'todo',
       created_by: user.id,
       modifie_par: user.id,
       modifie_le: new Date().toISOString(),
     }).select('id').single()
-    if (form.assignee_id && form.assignee_id !== user.id) {
-      await supabase.functions.invoke('send-notification', {
-        body: {
-          recipients: [form.assignee_id],
-          type: 'tache_assignee',
-          reference_type: 'tache',
-          reference_id: newTache?.id || null,
-        },
-      })
-    }
-    setForm({ titre: '', description: '', assignee_id: '', date_echeance: '' })
-    setShowForm(false)
-    setSaving(false)
+    if (error) return false
+    await avertir(valeurs.assignee_id, nouvelle?.id, user)
+    setTiroir(null)
     setVersion(v => v + 1)
+    return true
   }
 
-  async function sauvegarderEdit() {
-    if (!editForm?.titre?.trim()) return
-    setSaving(true)
+  async function modifierTache(tache, valeurs) {
     const { data: { user } } = await supabase.auth.getUser()
-    await supabase.from('taches').update({
-      titre: editForm.titre.trim(),
-      description: editForm.description?.trim() || null,
-      assignee_id: editForm.assignee_id || null,
-      date_echeance: editForm.date_echeance || null,
-      statut: editForm.statut,
+    const maintenant = new Date().toISOString()
+    const { error } = await supabase.from('taches').update({
+      ...valeurs,
       modifie_par: user.id,
-      modifie_le: new Date().toISOString(),
-    }).eq('id', tacheActive.id)
-    if (editForm.assignee_id && editForm.assignee_id !== tacheActive.assignee_id && editForm.assignee_id !== user.id) {
-      await supabase.functions.invoke('send-notification', {
-        body: {
-          recipients: [editForm.assignee_id],
-          type: 'tache_assignee',
-          reference_type: 'tache',
-          reference_id: tacheActive.id,
-        },
-      })
-    }
-    setTaches(prev => prev.map(t => t.id === tacheActive.id ? { ...t, ...editForm } : t))
-    setTacheActive(null)
-    setEditForm(null)
-    setSaving(false)
+      modifie_le: maintenant,
+    }).eq('id', tache.id)
+    if (error) return false
+    if (valeurs.assignee_id !== tache.assignee_id) await avertir(valeurs.assignee_id, tache.id, user)
+    setTaches(prev => prev.map(x => (x.id === tache.id ? { ...x, ...valeurs, modifie_par: user.id, modifie_le: maintenant } : x)))
+    setTiroir(null)
+    return true
   }
 
-  function ouvrirEdit(tache) {
-    setTacheActive(tache)
-    setEditForm({
-      titre: tache.titre || '',
-      description: tache.description || '',
-      assignee_id: tache.assignee_id || '',
-      date_echeance: tache.date_echeance ? tache.date_echeance.slice(0, 10) : '',
-      statut: tache.statut || 'todo',
-    })
+  async function supprimerTache(tache) {
+    const { error } = await supabase.from('taches').delete().eq('id', tache.id)
+    if (error) return false
+    setTaches(prev => prev.filter(x => x.id !== tache.id))
+    setTiroir(null)
+    return true
   }
 
-  async function supprimerTache(id) {
-    await supabase.from('taches').delete().eq('id', id)
-    setTaches(prev => prev.filter(t => t.id !== id))
-    setConfirmSupprimer(null)
-    setTacheActive(null)
-    setEditForm(null)
+  // À qui tu assignes le plus souvent : ces collègues passent en premier.
+  const frequences = new Map()
+  for (const x of taches) {
+    if (x.created_by === userId && x.assignee_id) frequences.set(x.assignee_id, (frequences.get(x.assignee_id) || 0) + 1)
   }
 
   const nomDe = id => membres.find(m => m.user_id === id)?.profiles?.nom || t('un membre')
@@ -203,7 +169,7 @@ function Taches({ onCompte }) {
 
   function sousTitre(tache) {
     if (tache.statut === 'termine') return t('Faite par {nom}', { nom: tache.modifie_par === userId ? t('toi') : nomDe(tache.modifie_par) })
-    const qui = !tache.assignee_id ? t('Non assignée')
+    const qui = !tache.assignee_id ? t('Pour l\'équipe')
       : tache.assignee_id === userId ? t('Assignée à toi')
         : t('Assignée à {nom}', { nom: nomDe(tache.assignee_id) })
     return tache.statut === 'en_cours' ? `${qui} · ${t('En cours')}` : qui
@@ -223,19 +189,13 @@ function Taches({ onCompte }) {
         >
           {faite && <i className="ti ti-check" aria-hidden="true"></i>}
         </button>
-        <button type="button" className="tq-contenu" onClick={() => ouvrirEdit(tache)}>
+        <button type="button" className="tq-contenu" onClick={() => setTiroir({ tache })}>
           <span className="tq-titre">{tache.titre}</span>
           <span className="tq-sous">{sousTitre(tache)}</span>
         </button>
         {ech && <span className={`tq-echeance tq-echeance--${ech.ton}`}>{ech.texte}</span>}
       </li>
     )
-  }
-
-  const inputStyle = {
-    border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px',
-    fontSize: 14, background: 'var(--bg-secondary)', color: 'var(--text-primary)',
-    outline: 'none', width: '100%', boxSizing: 'border-box',
   }
 
   return (
@@ -284,177 +244,24 @@ function Taches({ onCompte }) {
         </>
       )}
 
-      <button type="button" className="nt-nouvelle" onClick={() => setShowForm(true)}>
+      <button type="button" className="nt-nouvelle" onClick={() => setTiroir({ tache: null })}>
         <i className="ti ti-plus" aria-hidden="true"></i>
         {t('Nouvelle tâche')}
       </button>
 
-      {/* Popup: nouvelle tâche */}
-      {showForm && (
-        <div className="popup-overlay" onClick={() => setShowForm(false)}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 16 }}>{t('Nouvelle tâche')}</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <input
-                placeholder={t('Titre de la tâche *')}
-                value={form.titre}
-                onChange={e => setForm(f => ({ ...f, titre: e.target.value }))}
-                style={inputStyle}
-              />
-              <textarea
-                placeholder={t('Description (optionnel)')}
-                value={form.description}
-                onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                rows={2}
-                style={{ ...inputStyle, resize: 'none', fontFamily: 'inherit' }}
-              />
-              <select value={form.assignee_id} onChange={e => setForm(f => ({ ...f, assignee_id: e.target.value }))} style={inputStyle}>
-                <option value="">{t('Assigner à… (optionnel)')}</option>
-                {membres.map(m => <option key={m.user_id} value={m.user_id}>{m.profiles?.nom}</option>)}
-              </select>
-              <div style={{ position: 'relative' }}>
-                <input
-                  type="date"
-                  value={form.date_echeance}
-                  onChange={e => setForm(f => ({ ...f, date_echeance: e.target.value }))}
-                  style={{ ...inputStyle, color: form.date_echeance ? 'var(--text-primary)' : 'transparent' }}
-                />
-                {!form.date_echeance && (
-                  <span style={{
-                    position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-                    fontSize: 14, color: 'var(--text-hint)', pointerEvents: 'none',
-                  }}>{t('Date d\'échéance (optionnel)')}</span>
-                )}
-              </div>
-            </div>
-            <div className="popup-actions-centrees" style={{ marginTop: 20 }}>
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => setShowForm(false)}>{t('Annuler')}</button>
-              <button
-                style={{
-                  flex: 1, background: 'var(--primary)', color: '#fff', border: 'none',
-                  borderRadius: 10, padding: '12px 0', fontSize: 14, fontWeight: 700,
-                  cursor: form.titre.trim() ? 'pointer' : 'not-allowed', opacity: form.titre.trim() ? 1 : 0.5,
-                }}
-                onClick={creerTache}
-                disabled={!form.titre.trim() || saving}
-              >
-                {saving ? t('Création...') : t('Créer')}
-              </button>
-            </div>
-          </div>
-        </div>
+      {tiroir && (
+        <TiroirTache
+          key={tiroir.tache?.id || 'nouvelle'}
+          tache={tiroir.tache}
+          membres={membres}
+          userId={userId}
+          frequences={frequences}
+          onFermer={() => setTiroir(null)}
+          onEnregistrer={valeurs => (tiroir.tache ? modifierTache(tiroir.tache, valeurs) : creerTache(valeurs))}
+          onSupprimer={() => supprimerTache(tiroir.tache)}
+        />
       )}
 
-      {/* Popup: modifier une tâche */}
-      {tacheActive && editForm && (
-        <div className="popup-overlay" onClick={() => { setTacheActive(null); setEditForm(null) }}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{t('Modifier la tâche')}</p>
-              <button onClick={() => setConfirmSupprimer(tacheActive.id)} aria-label={t('Supprimer la tâche')} style={{
-                background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent-red)', fontSize: 18,
-              }}>
-                <i className="ti ti-trash"></i>
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <input
-                placeholder={t('Titre *')}
-                value={editForm.titre}
-                onChange={e => setEditForm(f => ({ ...f, titre: e.target.value }))}
-                style={inputStyle}
-              />
-              <textarea
-                placeholder={t('Description (optionnel)')}
-                value={editForm.description}
-                onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))}
-                rows={2}
-                style={{ ...inputStyle, resize: 'none', fontFamily: 'inherit' }}
-              />
-              <select value={editForm.assignee_id} onChange={e => setEditForm(f => ({ ...f, assignee_id: e.target.value }))} style={inputStyle}>
-                <option value="">{t('Assigner à… (optionnel)')}</option>
-                {membres.map(m => <option key={m.user_id} value={m.user_id}>{m.profiles?.nom}</option>)}
-              </select>
-              <div style={{ position: 'relative' }}>
-                <input
-                  type="date"
-                  value={editForm.date_echeance}
-                  onChange={e => setEditForm(f => ({ ...f, date_echeance: e.target.value }))}
-                  style={{ ...inputStyle, color: editForm.date_echeance ? 'var(--text-primary)' : 'transparent' }}
-                />
-                {!editForm.date_echeance && (
-                  <span style={{
-                    position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-                    fontSize: 14, color: 'var(--text-hint)', pointerEvents: 'none',
-                  }}>{t('Date d\'échéance (optionnel)')}</span>
-                )}
-              </div>
-
-              <div>
-                <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-hint)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>{t('Statut')}</p>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {STATUTS.map(s => (
-                    <button
-                      key={s.id}
-                      onClick={() => setEditForm(f => ({ ...f, statut: s.id }))}
-                      style={{
-                        fontSize: 12, fontWeight: 700, padding: '6px 14px', borderRadius: 999,
-                        border: editForm.statut === s.id ? `2px solid ${s.couleur}` : '2px solid transparent',
-                        cursor: 'pointer',
-                        background: editForm.statut === s.id ? s.bg : 'var(--bg-secondary)',
-                        color: editForm.statut === s.id ? s.couleur : 'var(--text-hint)',
-                        display: 'flex', alignItems: 'center', gap: 5,
-                      }}
-                    >
-                      <i className={`ti ${s.icone}`} style={{ fontSize: 12 }}></i>
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-                {editForm.statut === 'termine' && tacheActive.modifie_par && (
-                  <p style={{ fontSize: 12, color: 'var(--text-hint)', marginTop: 10 }}>
-                    {t('Terminé par') + ' '}
-                    {membres.find(m => m.user_id === tacheActive.modifie_par)?.profiles?.nom || t('un membre')}
-                    {tacheActive.modifie_le && (' · ' + new Date(tacheActive.modifie_le).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }))}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="popup-actions-centrees" style={{ marginTop: 20 }}>
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => { setTacheActive(null); setEditForm(null) }}>{t('Annuler')}</button>
-              <button
-                style={{
-                  flex: 1, background: 'var(--primary)', color: '#fff', border: 'none',
-                  borderRadius: 10, padding: '12px 0', fontSize: 14, fontWeight: 700,
-                  cursor: editForm.titre.trim() ? 'pointer' : 'not-allowed', opacity: editForm.titre.trim() ? 1 : 0.5,
-                }}
-                onClick={sauvegarderEdit}
-                disabled={!editForm.titre.trim() || saving}
-              >
-                {saving ? t('Sauvegarde...') : t('Sauvegarder')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Popup: confirmer suppression */}
-      {confirmSupprimer && (
-        <div className="popup-overlay" onClick={() => setConfirmSupprimer(null)}>
-          <div className="popup-card" onClick={e => e.stopPropagation()}>
-            <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
-              <i className="ti ti-trash" style={{ fontSize: 36, color: 'var(--accent-red)', marginBottom: 10, display: 'block' }}></i>
-              <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>{t('Supprimer cette tâche ?')}</p>
-            </div>
-            <div className="popup-actions-centrees">
-              <button className="labo-btn-secondary" style={{ flex: 1 }} onClick={() => setConfirmSupprimer(null)}>{t('Annuler')}</button>
-              <button className="btn-supprimer-medicament" style={{ flex: 1 }} onClick={() => supprimerTache(confirmSupprimer)}>{t('Supprimer')}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -590,6 +397,7 @@ export default function Equipe() {
   const [resume, setResume] = useState(null)
   const [aFaire, setAFaire] = useState(null)
   const [tiroirMembres, setTiroirMembres] = useState(false)
+  const [rechercheMembre, setRechercheMembre] = useState('')
   const estGestion = roleEquipe === 'proprietaire' || roleEquipe === 'admin'
 
   /* Un lien vers un onglet (notification) l'ouvre aussi quand la page
@@ -707,9 +515,21 @@ export default function Equipe() {
       </div>
 
       {tiroirMembres && (
-        <Tiroir titre={tn(membres.length, '{n} membre', '{n} membres')} onFermer={() => setTiroirMembres(false)}>
+        <Tiroir titre={tn(membres.length, '{n} membre', '{n} membres')} onFermer={() => { setTiroirMembres(false); setRechercheMembre('') }}>
+          {membres.length > 10 && (
+            <label className="nt-recherche">
+              <i className="ti ti-search" aria-hidden="true"></i>
+              <input
+                type="search"
+                value={rechercheMembre}
+                onChange={e => setRechercheMembre(e.target.value)}
+                placeholder={t('Rechercher un membre')}
+                aria-label={t('Rechercher un membre')}
+              />
+            </label>
+          )}
           <ul className="eq-liste-membres">
-            {membres.map(m => (
+            {membres.filter(m => !rechercheMembre.trim() || cleRecherche(m.profiles?.nom).includes(cleRecherche(rechercheMembre))).map(m => (
               <li key={m.user_id}>
                 <PastilleMembre userId={m.user_id} nom={m.profiles?.nom} avatarUrl={m.profiles?.avatar_url} taille={36} />
                 <span className="eq-liste-nom">{m.profiles?.nom || t('Membre')}</span>
