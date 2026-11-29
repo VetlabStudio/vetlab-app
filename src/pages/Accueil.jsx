@@ -2,9 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import BadgePro from '../components/BadgePro'
-import IconeElement from '../components/IconeElement'
 import { OUTILS, SECTIONS } from '../data/registre'
-import { useFavoris } from '../lib/favoris'
 import PopupPro from '../components/PopupPro'
 import ModalInstallation from '../components/ModalInstallation'
 import { useProfil } from '../context/ProfilContext'
@@ -81,10 +79,6 @@ function ClocheMiniAccueil() {
   )
 }
 
-/* L'accueil montre les outils, protocoles et références épinglés (8 au
-   plus) ; les médicaments épinglés sont seulement dans l'onglet Favoris. */
-const MAX_FAVORIS_ACCUEIL = 8
-const RANG_TYPES = { outil: 0, protocole: 1, reference: 2 }
 
 export default function Accueil() {
   const navigate = useNavigate()
@@ -93,16 +87,6 @@ export default function Accueil() {
   const [nomClinique, setNomClinique] = useState('')
   const [showProMsg, setShowProMsg] = useState(false)
   const { estEquipe, teamId, estPro } = useProfil()
-  const { elements } = useFavoris()
-  // Même ordre que les sections de l'onglet Favoris : outils, protocoles, références.
-  const favoris = elements
-    .filter(f => f.type !== 'medicament')
-    .sort((a, b) => RANG_TYPES[a.type] - RANG_TYPES[b.type])
-
-  function ouvrir(element) {
-    if (element.pro && !estPro) setShowProMsg(true)
-    else navigate(element.route)
-  }
 
   useEffect(() => {
     async function chargerProfil() {
@@ -150,36 +134,6 @@ export default function Accueil() {
         <i className="ti ti-search" aria-hidden="true"></i>
         <span>{t('Rechercher un outil ou un médicament')}</span>
       </button>
-
-      {/* FAVORIS */}
-      <section className="accueil-v2-section">
-        <div className="acc-section-entete">
-          <h2 className="accueil-v2-titre-section">{t('Outils et pages en favoris')}</h2>
-          <div className="acc-liens">
-            {favoris.length < MAX_FAVORIS_ACCUEIL && (
-              <button type="button" className="acc-lien" onClick={() => navigate('/recherche')}>
-                <i className="ti ti-plus" aria-hidden="true"></i>
-                {t('Ajouter')}
-              </button>
-            )}
-            {favoris.length > 0 && (
-              <button type="button" className="acc-lien" onClick={() => navigate('/favoris')}>{t('Modifier')}</button>
-            )}
-          </div>
-        </div>
-        {favoris.length > 0 ? (
-          <div className="acc-favoris">
-            {favoris.slice(0, MAX_FAVORIS_ACCUEIL).map(f => (
-              <button key={f.cle} type="button" className="acc-favori" onClick={() => ouvrir(f)}>
-                <IconeElement element={f} taille="tuile" />
-                <span className="acc-favori-label">{f.titre}</span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="acc-favoris-vide">{t('Touche l\'étoile en haut d\'un outil ou d\'une page pour l\'épingler ici.')}</p>
-        )}
-      </section>
 
       {/* BOÎTE À OUTILS */}
       <section className="accueil-v2-section">

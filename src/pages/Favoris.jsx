@@ -9,8 +9,6 @@ import IconeElement from '../components/IconeElement'
 import PopupPro from '../components/PopupPro'
 
 /* Onglet Favoris : les éléments épinglés, rangés par catégorie.
-   Les outils, protocoles et références s'affichent aussi sur l'accueil
-   (8 au plus, dans l'ordre des sections) ; les médicaments, ici seulement.
    « Réordonner » déplace avec des flèches à l'intérieur de chaque
    catégorie ; l'ordre est enregistré avec « Terminé ». */
 
@@ -80,7 +78,7 @@ export default function Favoris() {
         <div className="fav-vide">
           <i className="ti ti-star" aria-hidden="true"></i>
           <p className="fav-vide-titre">{t('Aucun favori pour l\'instant')}</p>
-          <p>{t('Touche l\'étoile en haut d\'un outil, d\'une fiche de médicament, d\'un protocole ou d\'une référence pour l\'épingler ici. Les outils, protocoles et références épinglés s\'affichent aussi sur l\'accueil.')}</p>
+          <p>{t('Touche l\'étoile en haut d\'un outil, d\'une fiche de médicament, d\'un protocole ou d\'une référence pour l\'épingler ici.')}</p>
           <button type="button" className="fav-bouton" onClick={() => navigate('/recherche')}>
             <i className="ti ti-search" aria-hidden="true"></i>
             {t('Rechercher')}
@@ -89,7 +87,6 @@ export default function Favoris() {
       ) : (
         <>
           <div className="fav-entete">
-            <p className="fav-note">{t('Les outils, protocoles et références s\'affichent aussi sur l\'accueil, 8 au maximum.')}</p>
             {elements.length > 1 && (enReordre
               ? <button type="button" className="rech-lien" onClick={terminer}>{t('Terminé')}</button>
               : <button type="button" className="rech-lien" onClick={() => setOrdre(elements.map(e => e.cle))}>{t('Réordonner')}</button>)}

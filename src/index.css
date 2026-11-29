@@ -13714,24 +13714,8 @@ button.perso-etape-num { cursor: pointer; }
   gap: 12px;
 }
 
-.acc-liens {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  flex-shrink: 0;
-}
 
-.acc-lien .ti {
-  margin-right: 3px;
-  font-size: 14px;
-}
 
-.acc-favoris-vide {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--text-hint);
-}
 
 .acc-lien,
 .rech-lien {
@@ -13750,47 +13734,9 @@ button.perso-etape-num { cursor: pointer; }
   color: var(--text-hint);
 }
 
-.acc-favoris {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
 
-.acc-favori {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  min-height: 72px;
-  padding: 10px 4px;
-  background: var(--bg-card);
-  border: 1px solid #fff;
-  border-radius: 14px;
-  box-shadow: 0 1px 3px rgba(33, 48, 88, 0.06);
-  font-family: var(--font);
-  cursor: pointer;
-  transition: transform 0.1s;
-}
 
-.acc-favori:active {
-  transform: scale(0.96);
-}
 
-.acc-favori-label {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  max-width: 100%;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--text-primary);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
 
 
 
@@ -13876,21 +13822,8 @@ button.perso-etape-num { cursor: pointer; }
   font-size: 18px;
 }
 
-.icone-element--tuile {
-  width: 34px;
-  height: 34px;
-  background: none;
-  border: none;
-}
 
-.icone-element--tuile img {
-  width: 32px;
-  height: 32px;
-}
 
-.icone-element--tuile .ti {
-  font-size: 22px;
-}
 
 /* Étoile d'épinglage (en-tête, recherche, onglet Favoris) */
 .etoile-favori {
@@ -14113,7 +14046,7 @@ button.perso-etape-num { cursor: pointer; }
 .fav-entete {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   font-size: 13px;
   color: var(--text-hint);
@@ -14171,11 +14104,6 @@ button.perso-etape-num { cursor: pointer; }
   flex-shrink: 0;
 }
 
-.fav-note {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--text-hint);
-}
 
 .fav-vide {
   display: flex;
