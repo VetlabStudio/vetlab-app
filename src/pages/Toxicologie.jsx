@@ -13,31 +13,42 @@ import {
   DECONTAMINATION, TESTS_DIAG, TABLE_LABO, CHECKLIST_ANAMNESE, RESSOURCES,
 } from '../data/toxicologie'
 
-/* Toxicologie.
-   Écran principal : bandeau d'urgence, 4 boutons de prise en charge,
-   5 catégories d'agents (collées à la liste qu'elles filtrent), recherche
-   dans toutes les catégories, filtre par espèce et liste triée par gravité.
+/* Toxicologie, organisée par tâche :
+   - accueil : « Qu'a-t-il avalé ou touché? » (recherche), le patient
+     (espèce), deux portes d'entrée (appeler un centre antipoison, partir
+     des signes), puis Parcourir (les 5 catégories) et les protocoles;
+   - une catégorie : sa liste, triée par gravité;
+   - une fiche : agir d'abord (verdict, que faire maintenant), puis
+     reconnaître (signes), puis comprendre (identification, mécanisme repliés).
    L'adresse garde l'état pour que le bouton Retour du téléphone suive :
-   ?agent=... (catégorie), ?fiche=... (fiche ouverte), ?vue=... (antidotes,
-   diagnostic, décontamination, ressources) et ?cible=... (élément à montrer). */
+   ?espece=... (patient, remis à « Toutes les espèces » à chaque visite),
+   ?agent=... (catégorie), ?fiche=..., ?vue=... (antidotes, diagnostic,
+   décontamination) et ?cible=... (élément à montrer dans une vue). */
 
 const VUES = [
   { id: 'antidotes', label: 'Antidotes', svg: '/icone-tox-antidotes.svg' },
-  { id: 'diagnostic', label: 'Aide au diagnostic', svg: '/icone-tox-diagnostic.svg' },
+  { id: 'diagnostic', label: 'Partir des signes', svg: '/icone-tox-diagnostic.svg' },
   { id: 'decontamination', label: 'Décontamination', svg: '/icone-tox-decontamination.svg' },
-  { id: 'ressources', label: 'Ressources', svg: '/icone-tox-ressources.svg' },
 ]
 
 const SOUS_ONGLETS_DIAG = [
-  { id: 'demarche', label: 'Démarche' },
   { id: 'toxidromes', label: 'Toxidromes' },
-  { id: 'tests', label: 'Tests' },
   { id: 'labo', label: 'Anomalies de labo' },
   { id: 'checklist', label: 'Questions au propriétaire' },
+  { id: 'tests', label: 'Tests' },
+  { id: 'demarche', label: 'Démarche' },
 ]
+
+// Accord des nombres de la liste Parcourir (« 11 mortelles », « 2 mortels »).
+const FEMININ = ['plantes']
 
 const MAX_ESPECES_CARTE = 4
 const LONG_TEXTE = 260
+
+const nomEspece = id => ESPECES_CONFIG[id]?.label || id
+
+// Le toxique vise particulièrement cette espèce : plus sensible, ou seule touchée.
+const propreA = (x, espece) => !!espece && (x.sensibles?.includes(espece) || (x.especes.length === 1 && x.especes[0] === espece))
 
 // Icône maison affichée en masque : elle prend la couleur du texte.
 function IconeMasque({ svg, taille = 24 }) {
@@ -66,9 +77,14 @@ function Gravite({ niveau, libelle }) {
   )
 }
 
-// ─── ESPÈCES : pastilles, les plus sensibles en premier et en couleur ──
-function Especes({ especes = [], sensibles = [], max }) {
-  const triees = [...especes].sort((a, b) => (sensibles.includes(b) ? 1 : 0) - (sensibles.includes(a) ? 1 : 0))
+// ─── ESPÈCES (cartes) : pastilles, les plus sensibles en premier ──
+function trierEspeces(especes = [], sensibles = [], choisie) {
+  const rang = e => (e === choisie ? 0 : sensibles.includes(e) ? 1 : 2)
+  return [...especes].sort((a, b) => rang(a) - rang(b))
+}
+
+function Especes({ especes = [], sensibles = [], choisie, max }) {
+  const triees = trierEspeces(especes, sensibles, choisie)
   const visibles = max && triees.length > max ? triees.slice(0, max - 1) : triees
   const reste = triees.length - visibles.length
   return (
@@ -80,7 +96,7 @@ function Especes({ especes = [], sensibles = [], max }) {
         return (
           <span
             key={e}
-            className={`tox-espece${sensible ? ' tox-espece--sensible' : ''}`}
+            className={`tox-espece${sensible ? ' tox-espece--sensible' : ''}${e === choisie ? ' tox-espece--choisie' : ''}`}
             title={sensible ? `${config.label} (${t('plus sensible')})` : config.label}
           >
             <img src={config.icone} alt={config.label} />
@@ -112,7 +128,7 @@ function Visuel({ toxique, className }) {
   )
 }
 
-function CarteToxique({ toxique, avecCategorie, onOuvrir }) {
+function CarteToxique({ toxique, espece, avecCategorie, onOuvrir }) {
   const cat = CATEGORIES_AGENTS.find(c => c.id === toxique.agent)
   const sous = [toxique.sous, toxique.categorie && t(MILIEUX_PLANTES[toxique.categorie])].filter(Boolean).join(' · ')
   return (
@@ -123,13 +139,53 @@ function CarteToxique({ toxique, avecCategorie, onOuvrir }) {
         <span className="tox-carte-nom">{toxique.titre}</span>
         {sous && <span className="tox-carte-sous">{sous}</span>}
         <Gravite niveau={toxique.niveau} libelle={toxique.libelle} />
-        <Especes especes={toxique.especes} sensibles={toxique.sensibles} max={MAX_ESPECES_CARTE} />
+        <Especes especes={toxique.especes} sensibles={toxique.sensibles} choisie={espece} max={MAX_ESPECES_CARTE} />
       </span>
     </button>
   )
 }
 
-// ─── SECTION DE FICHE (accordéon si le texte est long) ───
+// ─── PATIENT : l'espèce choisie, ou toutes ───────────────
+function PuceEspece({ espece, onChoisir, onEffacer }) {
+  const config = ESPECES_CONFIG[espece]
+  return (
+    <span className="tox-patient">
+      <button type="button" className={`tox-patient-puce${config ? ' actif' : ''}`} onClick={onChoisir}>
+        {config ? <img src={config.icone} alt="" /> : <i className="ti ti-paw" aria-hidden="true"></i>}
+        {config ? config.label : t('Toutes les espèces')}
+        <i className="ti ti-chevron-down" aria-hidden="true"></i>
+      </button>
+      {config && (
+        <button type="button" className="tox-patient-effacer" onClick={onEffacer} aria-label={t('Toutes les espèces')}>
+          <i className="ti ti-x" aria-hidden="true"></i>
+        </button>
+      )}
+    </span>
+  )
+}
+
+function ChampRecherche({ valeur, onChange, placeholder, grand }) {
+  return (
+    <div className={`tox-recherche${grand ? ' tox-recherche--grand' : ''}`}>
+      <i className="ti ti-search" aria-hidden="true"></i>
+      <input
+        type="search"
+        value={valeur}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        enterKeyHint="search"
+      />
+      {valeur && (
+        <button type="button" onClick={() => onChange('')} aria-label={t('Effacer la recherche')}>
+          <i className="ti ti-x" aria-hidden="true"></i>
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ─── FICHE : sections ─────────────────────────────────────
 function SectionFiche({ icone, titre, texte, variante = '' }) {
   const [ouvert, setOuvert] = useState(false)
   if (!texte) return null
@@ -148,8 +204,69 @@ function SectionFiche({ icone, titre, texte, variante = '' }) {
   )
 }
 
+// Repliée par défaut : pour comprendre, pas pour agir.
+function Repli({ icone, titre, texte }) {
+  const [ouvert, setOuvert] = useState(false)
+  if (!texte) return null
+  return (
+    <section className={`tox-repli${ouvert ? ' ouvert' : ''}`}>
+      <button type="button" className="tox-repli-tete" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert}>
+        <i className={`ti ${icone}`} aria-hidden="true"></i>
+        {titre}
+        <i className={`ti ti-chevron-${ouvert ? 'up' : 'down'}`} aria-hidden="true"></i>
+      </button>
+      {ouvert && <p>{texte}</p>}
+    </section>
+  )
+}
+
+// Verdict en haut de la fiche : la gravité, puis ce qu'elle veut dire pour le patient.
+function Verdict({ toxique, espece }) {
+  const icone = toxique.niveau === 5 ? 'ti-skull' : toxique.niveau >= 3 ? 'ti-alert-triangle' : 'ti-info-circle'
+  let detail = ''
+  if (espece) {
+    const nom = nomEspece(espece)
+    if (!toxique.especes.includes(espece)) detail = t('Non répertorié pour : {espece}.', { espece: nom })
+    else if (toxique.sensibles?.includes(espece)) detail = t('{espece} : espèce plus sensible.', { espece: nom })
+    else if (toxique.especes.length === 1) detail = t('Toxicité propre à : {espece}.', { espece: nom })
+    else detail = t('Toxique aussi pour : {espece}.', { espece: nom })
+  }
+  return (
+    <div className={`tox-verdict tox-niveau-${toxique.niveau}`}>
+      <i className={`ti ${icone}`} aria-hidden="true"></i>
+      <div>
+        <span className="tox-barres" aria-hidden="true">
+          {[1, 2, 3, 4, 5].map(i => <span key={i} className={i <= toxique.niveau ? 'plein' : ''}></span>)}
+        </span>
+        <strong>{toxique.libelle}</strong>
+        {detail && <span>{detail}</span>}
+      </div>
+    </div>
+  )
+}
+
+// Espèces touchées, avec leur nom : les plus sensibles d'abord.
+function EspecesTouchees({ toxique, espece }) {
+  const sensibles = toxique.sensibles || []
+  const triees = trierEspeces(toxique.especes, sensibles, espece).filter(e => ESPECES_CONFIG[e])
+  return (
+    <section className="tox-touchees">
+      <h3>{t('Espèces touchées')}</h3>
+      <ul>
+        {triees.map(e => (
+          <li key={e} className={`${sensibles.includes(e) ? 'sensible' : ''}${e === espece ? ' choisie' : ''}`}>
+            <img src={ESPECES_CONFIG[e].icone} alt="" />
+            <span>{nomEspece(e)}</span>
+            {sensibles.includes(e) && <em>{t('plus sensible')}</em>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 // ─── FICHE PLEIN ÉCRAN ────────────────────────────────────
-function Fiche({ toxique, onFermer, onVue, onUrgence }) {
+function Fiche({ toxique, espece, onFermer, onVue, onUrgence }) {
   const [photo, setPhoto] = useState(false)
 
   useEffect(() => {
@@ -161,11 +278,8 @@ function Fiche({ toxique, onFermer, onVue, onUrgence }) {
   const plante = toxique.agent === 'plantes'
   const sous = [toxique.sous, toxique.categorie && t(MILIEUX_PLANTES[toxique.categorie])].filter(Boolean).join(' · ')
   const antidote = toxique.antidote && INTOXICATIONS_ANTIDOTES.find(a => a.id === toxique.antidote)
+  const premiere = toxique.decon && DECONTAMINATION.find(d => d.id === toxique.decon)
   const aPhoto = !!(toxique.img && toxique.dossier)
-
-  const identification = plante && <SectionFiche icone="ti-eye" titre={t('Identification')} texte={toxique.identification} />
-  const signes = <SectionFiche icone="ti-activity-heartbeat" titre={t('Signes cliniques')} texte={toxique.signes} />
-  const mecanisme = <SectionFiche icone="ti-atom-2" titre={t('Mécanisme')} texte={toxique.mecanisme} />
 
   return (
     <div className="tox-fiche" role="dialog" aria-modal="true" aria-label={toxique.titre}>
@@ -186,47 +300,51 @@ function Fiche({ toxique, onFermer, onVue, onUrgence }) {
           <div className="tox-fiche-tete">
             <h2>{toxique.titre}</h2>
             {sous && <p className="tox-fiche-sous">{sous}</p>}
-            <div className="tox-fiche-ligne">
-              <Gravite niveau={toxique.niveau} libelle={toxique.libelle} />
-              <Especes especes={toxique.especes} sensibles={toxique.sensibles} />
-            </div>
-            {toxique.sensibles?.length > 0 && (
-              <p className="tox-legende"><span aria-hidden="true"></span>{t('Espèce plus sensible')}</p>
-            )}
           </div>
 
-          {toxique.pasEmese && (
-            <div className="tox-alerte" role="note">
-              <i className="ti ti-alert-triangle" aria-hidden="true"></i>
-              <div>
-                <strong>{t('Ne pas faire vomir')}</strong>
-                <p>{toxique.pasEmese}</p>
-              </div>
-            </div>
-          )}
+          {/* 1. Agir */}
+          <Verdict toxique={toxique} espece={espece} />
 
-          {/* Plante : on l'identifie d'abord. Les autres : les signes d'abord. */}
-          {plante ? <>{identification}{signes}{mecanisme}</> : <>{signes}{mecanisme}</>}
+          <section className="tox-faire">
+            <h3>{t('Que faire maintenant')}</h3>
+            {toxique.pasEmese && (
+              <p className="tox-faire-ligne tox-faire-ligne--non">
+                <i className="ti ti-circle-x" aria-hidden="true"></i>
+                <span><strong>{t('Ne pas faire vomir')}</strong> : {toxique.pasEmese}</span>
+              </p>
+            )}
+            {premiere && (
+              <p className="tox-faire-ligne">
+                <i className="ti ti-droplet" aria-hidden="true"></i>
+                <span><strong>{t('Commencer par')}</strong> : {premiere.methode.toLowerCase()}.</span>
+              </p>
+            )}
+            {antidote && (
+              <button type="button" className="tox-faire-ligne tox-faire-ligne--lien" onClick={() => onVue('antidotes', antidote.id)}>
+                <i className="ti ti-vaccine" aria-hidden="true"></i>
+                <span><strong>{tn(antidote.antidotes.length, 'Antidote', 'Antidotes')}</strong> : {antidote.antidotes.map(a => a.generique).join(', ')}</span>
+                <i className="ti ti-chevron-right" aria-hidden="true"></i>
+              </button>
+            )}
+            <div className="tox-faire-boutons">
+              <button type="button" className="tox-bouton tox-bouton--marine" onClick={() => onVue('decontamination', toxique.decon)}>
+                <i className="ti ti-list-check" aria-hidden="true"></i>{t('Décontamination')}
+              </button>
+              <button type="button" className="tox-bouton tox-bouton--urgence" onClick={onUrgence}>
+                <i className="ti ti-phone" aria-hidden="true"></i>{t('Appeler')}
+              </button>
+            </div>
+          </section>
+
           <SectionFiche icone="ti-info-circle" titre={t('À noter')} texte={toxique.notes} variante="tox-section--note" />
 
-          <h3 className="tox-titre-section">{t('Prise en charge')}</h3>
-          <div className="tox-prise">
-            <button type="button" className="tox-prise-btn" onClick={() => onVue('decontamination', toxique.decon)}>
-              <IconeMasque svg="/icone-tox-decontamination.svg" taille={22} />
-              <span>{t('Décontamination')}</span>
-            </button>
-            {antidote ? (
-              <button type="button" className="tox-prise-btn" onClick={() => onVue('antidotes', antidote.id)}>
-                <IconeMasque svg="/icone-tox-antidotes.svg" taille={22} />
-                <span>{tn(antidote.antidotes.length, 'Antidote', 'Antidotes')}</span>
-              </button>
-            ) : (
-              <button type="button" className="tox-prise-btn" onClick={onUrgence}>
-                <i className="ti ti-phone" aria-hidden="true"></i>
-                <span>{t('Centres antipoison')}</span>
-              </button>
-            )}
-          </div>
+          {/* 2. Reconnaître */}
+          <SectionFiche icone="ti-activity-heartbeat" titre={t('Signes cliniques')} texte={toxique.signes} />
+          <EspecesTouchees toxique={toxique} espece={espece} />
+
+          {/* 3. Comprendre */}
+          {plante && <Repli icone="ti-eye" titre={t('Identification')} texte={toxique.identification} />}
+          <Repli icone="ti-atom-2" titre={t('Mécanisme')} texte={toxique.mecanisme} />
         </div>
       </div>
 
@@ -276,8 +394,14 @@ function TiroirUrgence({ onFermer, onQuestions }) {
               <li key={r.nom} className="tox-centre">
                 <span className="tox-centre-texte">
                   <strong>{r.nom}</strong>
+                  <span>{r.description}</span>
                   <span>{r.pourQui} · {r.langue}</span>
                   <span className="tox-centre-tel">{r.telephone}</span>
+                  {r.web && (
+                    <a href={`https://${r.web}`} target="_blank" rel="noopener noreferrer" className="tox-centre-web">
+                      <i className="ti ti-world" aria-hidden="true"></i>{r.web}
+                    </a>
+                  )}
                 </span>
                 {numero && (
                   <a className="tox-appeler" href={`tel:${numero}`} aria-label={`${t('Appeler')} ${r.nom}`}>
@@ -346,7 +470,7 @@ function VueAntidotes({ cible }) {
 const puce = actif => `tox-puce${actif ? ' actif' : ''}`
 
 function VueDiagnostic({ cible }) {
-  const [sousOnglet, setSousOnglet] = useState(SOUS_ONGLETS_DIAG.some(o => o.id === cible) ? cible : 'demarche')
+  const [sousOnglet, setSousOnglet] = useState(SOUS_ONGLETS_DIAG.some(o => o.id === cible) ? cible : 'toxidromes')
   const [coches, setCoches] = useState({})
   const totalItems = CHECKLIST_ANAMNESE.reduce((n, g) => n + g.items.length, 0)
   const nbCoches = Object.values(coches).filter(Boolean).length
@@ -482,35 +606,6 @@ function VueDecontamination({ cible }) {
   )
 }
 
-function VueRessources() {
-  return (
-    <div className="tox-vue-liste">
-      {RESSOURCES.map(r => {
-        const numero = numeroAppel(r.telephone)
-        return (
-          <div key={r.nom} className="tox-bloc">
-            <p className="tox-bloc-titre">{r.nom}</p>
-            <p className="tox-texte">{r.description}</p>
-            <p className="tox-ressource-pour">{t('Pour')} : {r.pourQui} · {r.langue}</p>
-            <div className="tox-ressource-liens">
-              {numero ? (
-                <a href={`tel:${numero}`}><i className="ti ti-phone" aria-hidden="true"></i>{r.telephone}</a>
-              ) : (
-                <span><i className="ti ti-phone" aria-hidden="true"></i>{r.telephone}</span>
-              )}
-              {r.web && (
-                <a href={`https://${r.web}`} target="_blank" rel="noopener noreferrer">
-                  <i className="ti ti-world" aria-hidden="true"></i>{r.web}
-                </a>
-              )}
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 // ─── PAGE ─────────────────────────────────────────────────
 export default function Toxicologie() {
   const [params, setParams] = useSearchParams()
@@ -518,26 +613,27 @@ export default function Toxicologie() {
   const location = useLocation()
   const { skipNextRef } = useContext(NavDirectionContext)
 
-  const agent = CATEGORIES_AGENTS.some(c => c.id === params.get('agent')) ? params.get('agent') : 'plantes'
+  const agent = CATEGORIES_AGENTS.some(c => c.id === params.get('agent')) ? params.get('agent') : null
   const vue = VUES.find(v => v.id === params.get('vue'))
   const cible = params.get('cible') || ''
+  const espece = ESPECES_CONFIG[params.get('espece')] ? params.get('espece') : ''
   const tous = tousLesToxiques()
   const fiche = tous.find(x => x.slug === params.get('fiche'))
 
   const [recherche, setRecherche] = useState('')
+  const [rechercheCat, setRechercheCat] = useState('')
   const [milieu, setMilieu] = useState('toutes')
-  const [especes, setEspeces] = useState([])
   const [tri, setTri] = useState('gravite')
   const [tiroirEspeces, setTiroirEspeces] = useState(false)
   const [urgence, setUrgence] = useState(false)
 
-  // Une nouvelle vue repart du haut, sauf si elle doit montrer un élément précis.
+  // Un nouvel écran repart du haut, sauf si une vue doit montrer un élément précis.
   useEffect(() => {
     if (!cible || vue?.id === 'diagnostic') window.scrollTo(0, 0)
-  }, [vue?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vue?.id, agent]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Change l'adresse. Sans glissement de page, sauf pour ouvrir une vue
-     (antidotes, diagnostic...) : la fiche a sa propre entrée à l'écran. */
+  /* Change l'adresse. Glissement de page pour un nouvel écran (catégorie,
+     vue); sans glissement pour la fiche (elle a sa propre entrée) et le patient. */
   function changer(modifs, { remplacer = false, animer = false } = {}) {
     if (!animer) skipNextRef.current = true
     const p = new URLSearchParams(params)
@@ -553,35 +649,63 @@ export default function Toxicologie() {
 
   function ouvrirVue(id, cibleVue) {
     setUrgence(false)
-    changer({ fiche: null, vue: id, cible: cibleVue || null }, { animer: true })
+    changer({ fiche: null, agent: null, vue: id, cible: cibleVue || null }, { animer: true })
   }
+
+  function ouvrirCategorie(id) {
+    setRechercheCat('')
+    setMilieu('toutes')
+    changer({ agent: id }, { animer: true })
+  }
+
+  const choisirEspece = id => changer({ espece: id || null }, { remplacer: true })
+  const ouvrirFiche = x => changer({ fiche: x.slug })
 
   const optionsEspeces = useMemo(() => {
     const ids = [...new Set(tous.flatMap(x => x.especes))]
-    return ids.filter(id => ESPECES_CONFIG[id]).map(id => ({ id, label: ESPECES_CONFIG[id].label, icone: ESPECES_CONFIG[id].icone }))
+    const ordre = Object.keys(ESPECES_CONFIG)
+    return ids.filter(id => ESPECES_CONFIG[id])
+      .sort((a, b) => ordre.indexOf(a) - ordre.indexOf(b))
+      .map(id => ({ id, label: ESPECES_CONFIG[id].label, icone: ESPECES_CONFIG[id].icone }))
   }, [tous])
 
-  const pourEspeces = x => !especes.length || x.especes.some(e => especes.includes(e))
+  // Gravité d'abord; à gravité égale, ce à quoi le patient est plus sensible.
+  const pourPatient = x => !espece || x.especes.includes(espece)
   const trier = liste => [...liste].sort((a, b) =>
-    (tri === 'gravite' ? b.niveau - a.niveau : 0) || a.titre.localeCompare(b.titre, 'fr'))
+    (tri === 'gravite' ? b.niveau - a.niveau : 0) ||
+    (propreA(b, espece) ? 1 : 0) - (propreA(a, espece) ? 1 : 0) ||
+    a.titre.localeCompare(b.titre, 'fr'))
+  const trouve = (x, texte) => correspond(x.nom, texte) || correspond(x.titre, texte)
 
   const enRecherche = !!cleRecherche(recherche)
-  const resultats = enRecherche
-    ? trier(tous.filter(x => correspond(x.nom, recherche) || correspond(x.titre, recherche)))
-    : []
-  const liste = trier(tous.filter(x => x.agent === agent && pourEspeces(x) && (agent !== 'plantes' || milieu === 'toutes' || x.categorie === milieu)))
-  const compte = id => tous.filter(x => x.agent === id && pourEspeces(x)).length
+  const resultats = enRecherche ? trier(tous.filter(x => trouve(x, recherche))) : []
   const categorie = CATEGORIES_AGENTS.find(c => c.id === agent)
+  const liste = agent
+    ? trier(tous.filter(x => x.agent === agent && pourPatient(x) &&
+      (agent !== 'plantes' || milieu === 'toutes' || x.categorie === milieu) &&
+      (!cleRecherche(rechercheCat) || trouve(x, rechercheCat))))
+    : []
 
-  const libelleEspeces = especes.length === 0
-    ? t('Espèce')
-    : especes.length === 1 ? ESPECES_CONFIG[especes[0]]?.label : tn(especes.length, '{n} espèce', '{n} espèces')
+  // Ligne de Parcourir : nombre pour le patient, puis les plus graves.
+  function resume(id) {
+    const x = tous.filter(y => y.agent === id && pourPatient(y))
+    const mortels = x.filter(y => y.niveau === 5).length
+    const graves = x.filter(y => y.niveau === 4).length
+    const f = FEMININ.includes(id)
+    const grave = mortels
+      ? (f ? tn(mortels, '{n} mortelle', '{n} mortelles') : tn(mortels, '{n} mortel', '{n} mortels'))
+      : graves ? tn(graves, '{n} très grave', '{n} très graves') : ''
+    return { n: x.length, grave }
+  }
 
-  const ouvrirFiche = x => changer({ fiche: x.slug })
+  const patient = (
+    <PuceEspece espece={espece} onChoisir={() => setTiroirEspeces(true)} onEffacer={() => choisirEspece('')} />
+  )
+  const titreEcran = vue ? vue.label : categorie ? categorie.label : 'Accueil'
 
   return (
     <div className="tox-page">
-      {vue ? (
+      {vue && (
         <>
           {/* Titre dans la page : pendant le glissement, l'ancienne copie de
               la page effacerait un titre posé dans l'en-tête. */}
@@ -592,110 +716,125 @@ export default function Toxicologie() {
           {vue.id === 'antidotes' && <VueAntidotes cible={cible} />}
           {vue.id === 'diagnostic' && <VueDiagnostic cible={cible} />}
           {vue.id === 'decontamination' && <VueDecontamination cible={cible} />}
-          {vue.id === 'ressources' && <VueRessources />}
         </>
-      ) : (
+      )}
+
+      {!vue && categorie && (
         <>
-          <button type="button" className="tox-urgence" onClick={() => setUrgence(true)}>
-            <span className="tox-urgence-icone"><i className="ti ti-phone" aria-hidden="true"></i></span>
-            <span className="tox-urgence-texte">{t('Intoxication en cours?')}</span>
-            <span className="tox-urgence-lien">{t('Centres antipoison')}<i className="ti ti-chevron-right" aria-hidden="true"></i></span>
-          </button>
-
-          <section className="tox-bloc-section">
-            <h2 className="tox-titre-section">{t('Prise en charge')}</h2>
-            <div className="tox-prise">
-              {VUES.map(v => (
-                <button key={v.id} type="button" className="tox-prise-btn" onClick={() => ouvrirVue(v.id)}>
-                  <IconeMasque svg={v.svg} taille={22} />
-                  <span>{t(v.label)}</span>
+          <h2 className="tox-vue-titre">
+            <IconeMasque svg={categorie.svg} taille={24} />
+            {t(categorie.label)}
+          </h2>
+          <ChampRecherche valeur={rechercheCat} onChange={setRechercheCat} placeholder={t('Rechercher dans {categorie}', { categorie: t(categorie.label).toLowerCase() })} />
+          {agent === 'plantes' && (
+            <div className="tox-puces">
+              {['toutes', ...Object.keys(MILIEUX_PLANTES)].map(id => (
+                <button key={id} type="button" className={puce(milieu === id)} onClick={() => setMilieu(id)}>
+                  {id === 'toutes' ? t('Toutes') : t(MILIEUX_PLANTES[id])}
                 </button>
               ))}
             </div>
-          </section>
-
-          <section className="tox-bloc-section">
-            <h2 className="tox-titre-section">{t('Agents toxiques')}</h2>
-            <div className="tox-agents">
-              {CATEGORIES_AGENTS.map(c => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`tox-agent${!enRecherche && agent === c.id ? ' actif' : ''}`}
-                  aria-pressed={!enRecherche && agent === c.id}
-                  onClick={() => { setRecherche(''); changer({ agent: c.id }, { remplacer: true }) }}
-                >
-                  <IconeMasque svg={c.svg} taille={26} />
-                  <span className="tox-agent-nom">{t(c.label)}</span>
-                  <span className="tox-agent-compte">{compte(c.id)}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <div className="tox-recherche">
-            <i className="ti ti-search" aria-hidden="true"></i>
-            <input
-              type="search"
-              value={recherche}
-              onChange={e => setRecherche(e.target.value)}
-              placeholder={t('Rechercher un toxique')}
-              aria-label={t('Rechercher un toxique')}
-              enterKeyHint="search"
-            />
-            {recherche && (
-              <button type="button" onClick={() => setRecherche('')} aria-label={t('Effacer la recherche')}>
-                <i className="ti ti-x" aria-hidden="true"></i>
-              </button>
+          )}
+          <div className="tox-liste-tete">
+            <span className="tox-liste-tete-gauche">
+              {patient}
+              <span className="tox-liste-compte">{tn(liste.length, '{n} élément', '{n} éléments')}</span>
+            </span>
+            <button type="button" className="tox-outil" onClick={() => setTri(x => (x === 'gravite' ? 'alpha' : 'gravite'))}>
+              <i className="ti ti-arrows-sort" aria-hidden="true"></i>{tri === 'gravite' ? t('Gravité') : t('A à Z')}
+            </button>
+          </div>
+          <section className="tox-liste">
+            {liste.map(x => <CarteToxique key={x.slug} toxique={x} espece={espece} onOuvrir={ouvrirFiche} />)}
+            {liste.length === 0 && (
+              <p className="tox-vide">
+                {cleRecherche(rechercheCat) ? t('Aucun toxique ne correspond.') : t('Rien dans cette catégorie pour cette espèce.')}
+                {espece && <button type="button" className="tox-lien-texte" onClick={() => choisirEspece('')}>{t('Toutes les espèces')}</button>}
+              </p>
             )}
+          </section>
+        </>
+      )}
+
+      {!vue && !categorie && (
+        <>
+          <div className="tox-question">
+            <h2>{t('Qu\'a-t-il avalé ou touché?')}</h2>
+            <ChampRecherche grand valeur={recherche} onChange={setRecherche} placeholder={t('Plante, aliment, médicament, produit...')} />
+            <div className="tox-contexte">
+              <span>{t('Patient')}</span>
+              {patient}
+            </div>
           </div>
 
           {enRecherche ? (
             <section className="tox-liste">
               <p className="tox-liste-compte">{tn(resultats.length, '{n} résultat', '{n} résultats')}</p>
-              {resultats.map(x => <CarteToxique key={x.slug} toxique={x} avecCategorie onOuvrir={ouvrirFiche} />)}
+              {resultats.map(x => <CarteToxique key={x.slug} toxique={x} espece={espece} avecCategorie onOuvrir={ouvrirFiche} />)}
               {resultats.length === 0 && <p className="tox-vide">{t('Aucun toxique ne correspond.')}</p>}
             </section>
           ) : (
-            <section className="tox-liste">
-              {agent === 'plantes' && (
-                <div className="tox-puces">
-                  {['toutes', ...Object.keys(MILIEUX_PLANTES)].map(id => (
-                    <button key={id} type="button" className={puce(milieu === id)} onClick={() => setMilieu(id)}>
-                      {id === 'toutes' ? t('Toutes') : t(MILIEUX_PLANTES[id])}
+            <>
+              <div className="tox-portes">
+                <button type="button" className="tox-porte tox-porte--urgence" onClick={() => setUrgence(true)}>
+                  <i className="ti ti-phone" aria-hidden="true"></i>
+                  <strong>{t('Appeler un centre antipoison')}</strong>
+                  <span>{t('et les 3 premiers réflexes')}</span>
+                </button>
+                <button type="button" className="tox-porte tox-porte--signes" onClick={() => ouvrirVue('diagnostic')}>
+                  <IconeMasque svg="/icone-tox-diagnostic.svg" taille={24} />
+                  <strong>{t('Partir des signes')}</strong>
+                  <span>{t('On ne sait pas ce qu\'il a pris')}</span>
+                </button>
+              </div>
+
+              <section className="tox-bloc-section">
+                <h2 className="tox-titre-section">
+                  <span>{t('Parcourir')}</span>
+                  {espece && <span>{t('pour : {espece}', { espece: nomEspece(espece) })}</span>}
+                </h2>
+                <ul className="tox-parcourir">
+                  {CATEGORIES_AGENTS.map(c => {
+                    const r = resume(c.id)
+                    return (
+                      <li key={c.id}>
+                        <button type="button" onClick={() => ouvrirCategorie(c.id)}>
+                          <span className="tox-parcourir-icone"><IconeMasque svg={c.svg} taille={22} /></span>
+                          <span className="tox-parcourir-texte">
+                            <strong>{t(c.label)}</strong>
+                            <span>{r.n}{r.grave && <> · <em>{r.grave}</em></>}</span>
+                          </span>
+                          <i className="ti ti-chevron-right" aria-hidden="true"></i>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+
+              <section className="tox-bloc-section">
+                <h2 className="tox-titre-section"><span>{t('Protocoles')}</span></h2>
+                <div className="tox-protocoles">
+                  {VUES.filter(v => v.id !== 'diagnostic').map(v => (
+                    <button key={v.id} type="button" className="tox-protocole" onClick={() => ouvrirVue(v.id)}>
+                      <IconeMasque svg={v.svg} taille={22} />
+                      <span>{t(v.label)}</span>
                     </button>
                   ))}
                 </div>
-              )}
-              <div className="tox-liste-tete">
-                <span className="tox-liste-compte">{tn(liste.length, '{n} élément', '{n} éléments')} · {t(categorie.label)}</span>
-                <span className="tox-liste-outils">
-                  <button type="button" className={`tox-outil${especes.length ? ' actif' : ''}`} onClick={() => setTiroirEspeces(true)}>
-                    <i className="ti ti-paw" aria-hidden="true"></i>{libelleEspeces}
-                  </button>
-                  <button type="button" className="tox-outil" onClick={() => setTri(x => (x === 'gravite' ? 'alpha' : 'gravite'))}>
-                    <i className="ti ti-arrows-sort" aria-hidden="true"></i>{tri === 'gravite' ? t('Gravité') : t('A à Z')}
-                  </button>
-                </span>
-              </div>
-              {liste.map(x => <CarteToxique key={x.slug} toxique={x} onOuvrir={ouvrirFiche} />)}
-              {liste.length === 0 && (
-                <p className="tox-vide">
-                  {t('Rien dans cette catégorie pour cette espèce.')}
-                  {especes.length > 0 && <button type="button" className="tox-lien-texte" onClick={() => setEspeces([])}>{t('Toutes les espèces')}</button>}
-                </p>
-              )}
-            </section>
+              </section>
+            </>
           )}
         </>
       )}
 
-      <SignalerErreur categorie="Toxicologie" page={`Toxicologie : ${vue ? vue.label : categorie.label}`} icone="ti-skull" />
+      <SignalerErreur categorie="Toxicologie" page={`Toxicologie : ${titreEcran}`} icone="ti-skull" />
 
       {fiche && (
         <Fiche
           key={fiche.slug}
           toxique={fiche}
+          espece={espece}
           onFermer={fermerFiche}
           onVue={ouvrirVue}
           onUrgence={() => setUrgence(true)}
@@ -708,11 +847,10 @@ export default function Toxicologie() {
 
       {tiroirEspeces && (
         <TiroirEspeces
-          titre={t('Filtrer par espèce')}
+          titre={t('Pour quelle espèce?')}
           options={optionsEspeces}
-          valeur={especes}
-          multiple
-          onChange={id => setEspeces(e => (e.includes(id) ? e.filter(x => x !== id) : [...e, id]))}
+          valeur={espece}
+          onChange={choisirEspece}
           onFermer={() => setTiroirEspeces(false)}
         />
       )}

@@ -15967,53 +15967,6 @@ button.perso-etape-num { cursor: pointer; }
 .tox-niveau-4 { --tox-barre: #DE5D55; --tox-texte: #A12E28; --tox-fond: #FADFDD; }
 .tox-niveau-5 { --tox-barre: #A9261F; --tox-texte: #8A1C16; --tox-fond: #F6D6D4; }
 
-.tox-urgence {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 12px;
-  background: #FBEBDD;
-  border: 1px solid #F3D6BE;
-  border-radius: 14px;
-  font-family: var(--font);
-  text-align: left;
-  cursor: pointer;
-}
-
-.tox-urgence:active { transform: scale(0.98); }
-
-.tox-urgence-icone {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  background: #fff;
-  border-radius: 50%;
-  color: #9A4E12;
-  font-size: 18px;
-}
-
-.tox-urgence-texte {
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.tox-urgence-lien {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #7A3D10;
-}
-
 .tox-bloc-section {
   display: flex;
   flex-direction: column;
@@ -16026,86 +15979,6 @@ button.perso-etape-num { cursor: pointer; }
   font-weight: 600;
   color: var(--text-hint);
 }
-
-/* 3 tuiles puis 2 plus larges : les deux lignes remplissent la largeur. */
-.tox-agents {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.tox-agent { grid-column: span 2; }
-.tox-agent:nth-child(n + 4) { grid-column: span 3; }
-
-.tox-agent {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  padding: 10px 6px 8px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  font-family: var(--font);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
-.tox-agent:active { transform: scale(0.96); }
-
-.tox-agent.actif {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #fff;
-}
-
-.tox-agent-nom {
-  max-width: 100%;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.15;
-  text-align: center;
-}
-
-.tox-agent-compte {
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.7;
-}
-
-.tox-prise {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.tox-prise-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 8px 12px;
-  background: #EEE9F8;
-  border: none;
-  border-radius: 12px;
-  font-family: var(--font);
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--text-primary);
-  text-align: left;
-  cursor: pointer;
-}
-
-.tox-prise-btn .tox-masque,
-.tox-prise-btn .ti {
-  color: var(--violet-action);
-}
-
-.tox-prise-btn .ti { font-size: 20px; }
-
-.tox-prise-btn:active { transform: scale(0.97); }
 
 .tox-recherche {
   display: flex;
@@ -16186,12 +16059,6 @@ button.perso-etape-num { cursor: pointer; }
   min-width: 0;
   font-size: 12.5px;
   color: var(--text-hint);
-}
-
-.tox-liste-outils {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
 }
 
 .tox-outil {
@@ -16478,60 +16345,6 @@ button.perso-etape-num { cursor: pointer; }
   color: var(--text-hint);
 }
 
-.tox-fiche-ligne {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-top: 4px;
-}
-
-.tox-legende {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin: 0;
-  font-size: 12px;
-  color: var(--text-hint);
-}
-
-.tox-legende span {
-  width: 10px;
-  height: 10px;
-  background: #F7C6A8;
-  border-radius: 50%;
-}
-
-.tox-alerte {
-  display: flex;
-  gap: 10px;
-  padding: 12px;
-  background: #FBE3E1;
-  border: 1px solid #F0BBB6;
-  border-radius: 12px;
-}
-
-.tox-alerte > .ti {
-  flex-shrink: 0;
-  font-size: 22px;
-  color: #A12E28;
-}
-
-.tox-alerte strong {
-  display: block;
-  font-size: 14px;
-  color: #8A1C16;
-}
-
-.tox-alerte p {
-  margin: 2px 0 0;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--text-primary);
-}
-
 .tox-section {
   padding: 12px 14px;
   background: var(--bg-card);
@@ -16588,8 +16401,6 @@ button.perso-etape-num { cursor: pointer; }
 }
 
 .tox-section--note h3 .ti { color: #9A4E12; }
-
-.tox-fiche-corps .tox-titre-section { margin-top: 6px; }
 
 .tox-photo-pleine {
   position: fixed;
@@ -16983,6 +16794,451 @@ button.perso-etape-num { cursor: pointer; }
 }
 
 .tox-vue-titre .tox-masque { color: var(--violet-action); }
+
+/* ─── Toxicologie : accueil par tâche ─── */
+.tox-titre-section {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tox-question {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tox-question h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.tox-recherche--grand {
+  min-height: 50px;
+  border: 1.5px solid var(--primary);
+  box-shadow: 0 2px 10px rgba(33, 48, 88, 0.08);
+}
+
+.tox-recherche--grand .ti-search { color: var(--primary); }
+
+.tox-contexte {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-hint);
+}
+
+.tox-patient {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tox-patient-puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px 4px 6px;
+  background: #EEE9F8;
+  border: none;
+  border-radius: var(--radius-pill);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tox-patient-puce img {
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+  background: #fff;
+  border-radius: 50%;
+  object-fit: contain;
+}
+
+.tox-patient-puce > .ti { font-size: 15px; color: var(--violet-action); }
+.tox-patient-puce > .ti-paw { margin-left: 4px; font-size: 17px; }
+
+.tox-patient-effacer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--text-hint);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.tox-portes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tox-porte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-height: 96px;
+  padding: 12px;
+  border-radius: 14px;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tox-porte:active { transform: scale(0.98); }
+.tox-porte > .ti { font-size: 22px; }
+
+.tox-porte strong {
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.tox-porte span:not(.tox-masque) {
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.tox-porte--urgence {
+  background: #FBEBDD;
+  border: 1px solid #F3D6BE;
+  color: #7A3D10;
+}
+
+.tox-porte--signes {
+  background: #EEE9F8;
+  border: 1px solid transparent;
+  color: var(--text-hint);
+}
+
+.tox-porte--signes .tox-masque { color: var(--violet-action); }
+
+.tox-parcourir {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.tox-parcourir li + li { border-top: 1px solid var(--border); }
+
+.tox-parcourir button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tox-parcourir button:active { background: #F7F5FB; }
+.tox-parcourir button > .ti { color: var(--text-hint); font-size: 17px; }
+
+.tox-parcourir-icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  background: #F2F0F7;
+  border-radius: 10px;
+  color: var(--primary);
+}
+
+.tox-parcourir-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-hint);
+}
+
+.tox-parcourir-texte strong {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.tox-parcourir-texte em {
+  font-style: normal;
+  font-weight: 600;
+  color: #A12E28;
+}
+
+.tox-protocoles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tox-protocole {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: #EEE9F8;
+  border: none;
+  border-radius: 12px;
+  font-family: var(--font);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tox-protocole .tox-masque { color: var(--violet-action); }
+.tox-protocole:active { transform: scale(0.97); }
+
+.tox-liste-tete-gauche {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tox-espece--choisie { box-shadow: 0 0 0 2px var(--primary); }
+
+/* ─── Fiche : agir, reconnaître, comprendre ─── */
+.tox-verdict {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--tox-fond);
+  border-radius: 12px;
+}
+
+.tox-verdict > .ti {
+  flex-shrink: 0;
+  font-size: 26px;
+  color: var(--tox-texte);
+}
+
+.tox-verdict > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tox-verdict strong {
+  font-size: 15px;
+  color: var(--tox-texte);
+}
+
+.tox-verdict span:not(.tox-barres):not(.tox-barres span) {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.tox-verdict .tox-barres span { background: rgba(255, 255, 255, 0.7); }
+.tox-verdict .tox-barres span.plein { background: var(--tox-barre); }
+
+.tox-faire {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border: 2px solid var(--primary);
+  border-radius: 14px;
+}
+
+.tox-faire h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tox-faire-ligne {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.tox-faire-ligne > .ti {
+  flex-shrink: 0;
+  margin-top: 1px;
+  font-size: 18px;
+  color: var(--violet-action);
+}
+
+.tox-faire-ligne--non > .ti { color: #A12E28; }
+.tox-faire-ligne--non strong { color: #8A1C16; }
+
+.tox-faire-ligne--lien {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tox-faire-ligne--lien > span { flex: 1; }
+.tox-faire-ligne--lien > .ti-chevron-right { color: var(--text-hint); }
+
+.tox-faire-boutons {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.tox-bouton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tox-bouton .ti { font-size: 17px; }
+
+.tox-bouton--marine {
+  background: var(--primary);
+  border: none;
+  color: #fff;
+}
+
+.tox-bouton--urgence {
+  background: #FBEBDD;
+  border: 1.5px solid #F3D6BE;
+  color: #7A3D10;
+}
+
+.tox-touchees {
+  padding: 12px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.tox-touchees h3 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tox-touchees ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tox-touchees li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  background: #F2F0F7;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.tox-touchees li img {
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+  background: #fff;
+  border-radius: 50%;
+  object-fit: contain;
+}
+
+.tox-touchees li.sensible { background: #F7C6A8; }
+
+.tox-touchees li em {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  color: #7A3D10;
+}
+
+.tox-touchees li.choisie { box-shadow: inset 0 0 0 2px var(--primary); }
+
+.tox-repli {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.tox-repli-tete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tox-repli-tete .ti:first-child { font-size: 18px; color: var(--violet-action); }
+.tox-repli-tete .ti:last-child { margin-left: auto; color: var(--text-hint); }
+
+.tox-repli p {
+  margin: 0;
+  padding: 0 14px 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.tox-centre-web {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--violet-action);
+  text-decoration: none;
+}
 
 /* Avis Pro de « Mes médicaments favoris » */
 .fav-pro {

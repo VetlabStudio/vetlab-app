@@ -6,7 +6,7 @@ const CELLULES = [
       {
         nom: t('Cellules épithéliales squameuses'),
         description: t('Grandes cellules polygonales à cytoplasme abondant et pâle. Noyau petit et pycnotique. Normales en surface cutanée ou muqueuse. Peu diagnostiques seules.'),
-        photo: null,
+        photo: '/cytologie/cellules-squameuses.jpg',
       },
       {
         nom: t('Cellules épithéliales glandulaires'),
@@ -95,10 +95,18 @@ export default function LaCytologieCellules() {
           <div className="labo-sediments-liste">
             {cat.items.map((cell, j) => (
               <div key={j} className="labo-sediment-card">
-                <div className="labo-sediment-placeholder">
-                  <i className="ti ti-microscope"></i>
-                  <span>{t('Photo à venir')}</span>
-                </div>
+                {cell.photo ? (
+  <img
+    src={cell.photo}
+    alt={cell.nom}
+    style={{ display: 'block', width: '100%', height: 'auto' }}
+  />
+) : (
+  <div className="labo-sediment-placeholder">
+    <i className="ti ti-microscope"></i>
+    <span>{t('Photo à venir')}</span>
+  </div>
+)}
                 <div className="labo-sediment-info">
                   <h3 className="labo-sediment-nom">{cell.nom}</h3>
                   <p className="labo-sediment-desc">{cell.description}</p>
