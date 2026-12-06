@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { t, decimal } from '../lib/i18n'
+import BarreResultat from '../components/BarreResultat'
 
 const VOLUMES_SAC = [250, 500, 1000]
 
@@ -30,9 +31,8 @@ export default function CRI() {
   // La dose de charge est facultative : son champ s'ouvre au besoin.
   const [avecCharge, setAvecCharge] = useState(false)
   const [demarcheOuverte, setDemarcheOuverte] = useState(false)
-  // Barre du résultat en bas : affichée tant que la carte du résultat n'est pas à l'écran.
+  // Carte du résultat, rappelée en bas tant qu'elle n'est pas à l'écran.
   const refResultat = useRef(null)
-  const [resultatVisible, setResultatVisible] = useState(false)
 
 useEffect(() => {
   if (!recu) return
@@ -95,29 +95,6 @@ useEffect(() => {
   const mgParHeure = arrondir(dosageHoraire * poidsKg)
   const mgDansSac = debitMlH ? arrondir((dosageHoraire * poidsKg * volumeSac) / debitMlH) : 0
 
-  /* La barre du bas suit la carte du résultat : elle disparaît quand la
-     carte est à l'écran. Elle se pose au-dessus de la barre de navigation,
-     dont la hauteur varie selon l'appareil. */
-  const aResultat = mlDansSac > 0
-  useEffect(() => {
-    const carte = refResultat.current
-    if (!carte) return
-    // La partie cachée par la barre du bas ne compte pas comme visible.
-    const obs = new IntersectionObserver(([e]) => setResultatVisible(e.isIntersecting), { threshold: 0.2, rootMargin: '0px 0px -120px 0px' })
-    obs.observe(carte)
-    return () => obs.disconnect()
-  }, [aResultat])
-
-  useEffect(() => {
-    const nav = document.querySelector('.bottom-nav-v2, .bottom-nav')
-    if (!nav) return
-    const majHauteur = () => document.documentElement.style.setProperty('--fluido-nav-h', `${nav.offsetHeight}px`)
-    majHauteur()
-    const observateur = new ResizeObserver(majHauteur)
-    observateur.observe(nav)
-    return () => observateur.disconnect()
-  }, [])
-
   function changerUnitePoids(unite) {
     if (unite === unitePoids) return
     const v = parseFloat(poids)
@@ -128,8 +105,8 @@ useEffect(() => {
   const debitManquant = mlDansSac <= 0 && (dosageCRIVal > 0 || concentrationVal > 0) && !debitMlH
 
   return (
-    <div className="page-calculateurs cri-page">
-      <div className="cri">
+    <div className="page-calculateurs outil-page cri-page">
+      <div className="outil">
 
         {/* ─── PROVENANCE ─────────────────────── */}
         {provenance && (
@@ -143,10 +120,10 @@ useEffect(() => {
         )}
 
         {/* ─── PATIENT ────────────────────────── */}
-        <div className="fluido-carte cri-carte">
-          <div className="cri-ligne">
+        <div className="fluido-carte outil-carte">
+          <div className="outil-ligne">
             <label htmlFor="cri-poids">{t('Poids du patient')}</label>
-            <div className="fluido-poids-champ cri-champ--court">
+            <div className="fluido-poids-champ outil-champ--court">
               <input
                 id="cri-poids"
                 type="text"
@@ -168,10 +145,10 @@ useEffect(() => {
         </div>
 
         {/* ─── FLUIDES ────────────────────────── */}
-        <section className="cri-section" aria-labelledby="cri-fluides">
+        <section className="outil-section" aria-labelledby="cri-fluides">
           <h2 id="cri-fluides" className="fluido-section-entete">{t('Fluides')}</h2>
-          <div className="fluido-carte cri-carte">
-            <div className="cri-ligne">
+          <div className="fluido-carte outil-carte">
+            <div className="outil-ligne">
               <label htmlFor="cri-debit">{t('Débit')}</label>
               <div className="fluido-poids-champ">
                 <input
@@ -193,15 +170,15 @@ useEffect(() => {
               </div>
             </div>
             {debitMlH > 0 && uniteDebit === 'ml/kg/h' && (
-              <p className="cri-sous">{t('Soit {d} ml/h', { d: n(debitMlH) })}</p>
+              <p className="outil-sous">{t('Soit {d} ml/h', { d: n(debitMlH) })}</p>
             )}
 
-            <div className="cri-sep"></div>
+            <div className="outil-sep"></div>
 
-            <div className="cri-sac">
-              <div className="cri-ligne">
-                <span className="cri-etiquette" id="cri-sac">{t('Sac')}</span>
-                {dureeSac > 0 && <span className="cri-sous cri-sous--ligne">{t('Dure {d} h', { d: n(dureeSac) })}</span>}
+            <div className="outil-bloc">
+              <div className="outil-ligne">
+                <span className="outil-etiquette" id="cri-sac">{t('Sac')}</span>
+                {dureeSac > 0 && <span className="outil-sous outil-sous--ligne">{t('Dure {d} h', { d: n(dureeSac) })}</span>}
               </div>
               <div className="fluido-valeurs" role="radiogroup" aria-labelledby="cri-sac">
                 {VOLUMES_SAC.map(v => (
@@ -227,9 +204,9 @@ useEffect(() => {
                 </button>
               </div>
               {sacAutre && (
-                <div className="cri-ligne">
+                <div className="outil-ligne">
                   <label htmlFor="cri-volume">{t('Volume du sac')}</label>
-                  <div className="fluido-poids-champ cri-champ--court">
+                  <div className="fluido-poids-champ outil-champ--court">
                     <input
                       id="cri-volume"
                       type="text"
@@ -242,7 +219,7 @@ useEffect(() => {
                       placeholder="Ex: 100"
                       autoFocus
                     />
-                    <span className="cri-unite">ml</span>
+                    <span className="outil-unite">ml</span>
                   </div>
                 </div>
               )}
@@ -251,10 +228,10 @@ useEffect(() => {
         </section>
 
         {/* ─── MÉDICAMENT ─────────────────────── */}
-        <section className="cri-section" aria-labelledby="cri-medicament">
+        <section className="outil-section" aria-labelledby="cri-medicament">
           <h2 id="cri-medicament" className="fluido-section-entete">{t('Médicament')}</h2>
-          <div className="fluido-carte cri-carte">
-            <div className="cri-ligne">
+          <div className="fluido-carte outil-carte">
+            <div className="outil-ligne">
               <label htmlFor="cri-dosage">{t('Dosage du CRI')}</label>
               <div className="fluido-poids-champ">
                 <input
@@ -278,9 +255,9 @@ useEffect(() => {
               </div>
             </div>
 
-            <div className="cri-ligne">
+            <div className="outil-ligne">
               <label htmlFor="cri-conc">{t('Concentration')}</label>
-              <div className="fluido-poids-champ cri-champ--court">
+              <div className="fluido-poids-champ outil-champ--court">
                 <input
                   id="cri-conc"
                   type="text"
@@ -289,16 +266,16 @@ useEffect(() => {
                   onChange={e => setConcentration(e.target.value.replace(',', '.'))}
                   placeholder="0"
                 />
-                <span className="cri-unite">mg/ml</span>
+                <span className="outil-unite">mg/ml</span>
               </div>
             </div>
 
-            <div className="cri-sep"></div>
+            <div className="outil-sep"></div>
 
             {avecCharge || doseCharge !== '' ? (
-              <div className="cri-ligne">
+              <div className="outil-ligne">
                 <label htmlFor="cri-charge">{t('Dose de charge')}</label>
-                <div className="fluido-poids-champ cri-champ--court">
+                <div className="fluido-poids-champ outil-champ--court">
                   <input
                     id="cri-charge"
                     type="text"
@@ -308,11 +285,11 @@ useEffect(() => {
                     placeholder="0"
                     autoFocus={avecCharge && doseCharge === ''}
                   />
-                  <span className="cri-unite">mg/kg IV</span>
+                  <span className="outil-unite">mg/kg IV</span>
                 </div>
               </div>
             ) : (
-              <button type="button" className="cri-ajout" onClick={() => setAvecCharge(true)}>
+              <button type="button" className="outil-ajout" onClick={() => setAvecCharge(true)}>
                 <i className="ti ti-plus" aria-hidden="true"></i>{t('Ajouter une dose de charge')}
               </button>
             )}
@@ -320,7 +297,7 @@ useEffect(() => {
         </section>
 
         {debitManquant && (
-          <p className="cri-alerte">
+          <p className="outil-alerte">
             <i className="ti ti-alert-circle" aria-hidden="true"></i>
             {t('Le champ Débit est requis pour afficher les résultats.')}
           </p>
@@ -328,15 +305,15 @@ useEffect(() => {
 
         {/* ─── RÉSULTAT ───────────────────────── */}
         {mlDansSac > 0 && (
-          <section className="cri-section" aria-labelledby="cri-resultat">
+          <section className="outil-section" aria-labelledby="cri-resultat">
             <h2 id="cri-resultat" className="fluido-section-entete">{t('Résultat')}</h2>
-            <div className="fluido-carte cri-resultat" ref={refResultat}>
+            <div className="fluido-carte outil-resultat" ref={refResultat}>
               <span className="fluido-etiquette">{t('À ajouter dans le sac de {v} ml', { v: n(volumeSac) })}</span>
               <strong className="fluido-entretien-valeur">{n(mlDansSac)} <span>ml</span></strong>
-              <ol className="cri-etapes">
-                <li><b className="cri-num">1</b><span>{t('Retire {v} ml de fluide du sac.', { v: n(mlDansSac) })}</span></li>
-                <li><b className="cri-num">2</b><span>{t('Ajoute {v} ml de médicament ({c} mg/ml).', { v: n(mlDansSac), c: n(concentrationVal) })}</span></li>
-                <li><b className="cri-num">3</b><span>{t('Perfuse à {d} ml/h : le sac dure {h} h.', { d: n(debitMlH), h: n(dureeSac) })}</span></li>
+              <ol className="outil-etapes">
+                <li><b className="outil-num">1</b><span>{t('Retire {v} ml de fluide du sac.', { v: n(mlDansSac) })}</span></li>
+                <li><b className="outil-num">2</b><span>{t('Ajoute {v} ml de médicament ({c} mg/ml).', { v: n(mlDansSac), c: n(concentrationVal) })}</span></li>
+                <li><b className="outil-num">3</b><span>{t('Perfuse à {d} ml/h : le sac dure {h} h.', { d: n(debitMlH), h: n(dureeSac) })}</span></li>
               </ol>
               {mlDoseCharge > 0 && (
                 <div className="cri-charge"><span>{t('Dose de charge, IV')}</span><b>{n(mlDoseCharge)} ml</b></div>
@@ -382,15 +359,11 @@ useEffect(() => {
       </div>
 
       {/* ─── RÉSULTAT EN BAS, TANT QUE LA CARTE N'EST PAS À L'ÉCRAN ─── */}
-      {mlDansSac > 0 && !resultatVisible && (
-        <button type="button" className="cri-barre" onClick={() => refResultat.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-          <span className="cri-barre-textes">
-            <span className="cri-barre-etiquette">{t('À ajouter dans le sac de {v} ml', { v: n(volumeSac) })}</span>
-            <span className="cri-barre-valeur">{n(mlDansSac)} ml</span>
-          </span>
-          <span className="cri-barre-voir">{t('Voir')}<i className="ti ti-chevron-down" aria-hidden="true"></i></span>
-        </button>
-      )}
+      <BarreResultat
+        cible={refResultat}
+        etiquette={t('À ajouter dans le sac de {v} ml', { v: n(volumeSac) })}
+        valeur={mlDansSac > 0 ? `${n(mlDansSac)} ml` : null}
+      />
     </div>
   )
 }

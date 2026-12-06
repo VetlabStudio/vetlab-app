@@ -457,12 +457,6 @@ input {
   line-height: 1.3;
 }
 
-
-
-
-
-
-
 .bottom-nav-v2-icone {
   width: 26px;
   height: 26px;
@@ -2500,9 +2494,6 @@ select.form-input {
   margin: 0;
 }
 
-
-
-
 .fiche-espece-icone {
   width: 40px;
   height: 40px;
@@ -2837,26 +2828,6 @@ input[type="number"] {
 
 /* ─── TAP TEMPO ──────────────────────────────────────── */
 
-.tempo-resultat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 24px 0 8px;
-}
-
-.tempo-bpm {
-  font-size: 56px;
-  font-weight: 800;
-  color: var(--primary);
-  line-height: 1;
-}
-
-.tempo-bpm-label {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
 .tempo-btn {
   display: flex;
   flex-direction: column;
@@ -2885,12 +2856,6 @@ input[type="number"] {
   font-size: 36px;
 }
 
-.tempo-compteur {
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-hint);
-  margin: 4px 0 16px;
-}
 
 .profil-forfaits-titre {
   font-size: 13px;
@@ -3779,19 +3744,6 @@ input[type="number"] {
 
 /* ─── PAGE DATE MISE BAS ─────────────────────── */
 
-.mise-bas-section {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.mise-bas-titre {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-}
 
 .mise-bas-etapes {
   display: flex;
@@ -3833,26 +3785,6 @@ input[type="number"] {
   font-size: 13px;
   color: var(--text-secondary);
   line-height: 1.4;
-}
-
-.mise-bas-note {
-  font-size: 12px;
-  color: var(--text-secondary);
-  background: rgba(37,77,86,0.06);
-  border-radius: var(--radius-md);
-  padding: 10px 14px;
-  margin: 0;
-  line-height: 1.5;
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-
-.mise-bas-note .ti {
-  color: var(--primary);
-  font-size: 16px;
-  flex-shrink: 0;
-  margin-top: 1px;
 }
 
 /* ─── PAGE TOXICITÉ CHOCOLAT ─────────────────── */
@@ -3928,25 +3860,6 @@ input[type="number"] {
 
 /* ─── TABLEAU SEUILS ─────────────────────────── */
 
-.choco-tableau {
-  width: 100%;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.choco-tableau-titre {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-secondary);
-  margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
 
 .choco-seuil {
   display: flex;
@@ -4420,7 +4333,7 @@ input[type="number"] {
   align-items: center;
   gap: 20px;
   padding: 16px 16px 100px;
-  background: var(--bg);
+  background: transparent;
   min-height: 100dvh;
 }
 
@@ -11309,248 +11222,7 @@ input[type="number"] {
   border-bottom-right-radius: var(--radius-md);
 }
 /* ═══════════════════════════════════════════════════════════
-   SYSTÈME DE RÉSULTATS (à ajouter à index.css)
-
-   Trois niveaux, réutilisables sur toutes les pages de calcul :
-     .res-primaire  niveau 1, la réponse qu'on inscrit au dossier
-     .res-etape     niveau 2, une étape du calcul
-     .res-etape-trace  niveau 3, la trace vérifiable
-
-   Après installation, les classes .bee-card, .bee-titre,
-   .bee-formule et .bee-resultat ne servent plus à la page
-   Besoin énergétique. Vérifier avec une recherche globale
-   avant de les supprimer.
-   ═══════════════════════════════════════════════════════════ */
-
-/* ─── NIVEAU 2 : ÉTAPE DE CALCUL ─────────────────────────
-   Fond teinté, filet à gauche, pas de bordure complète :
-   impossible de le confondre avec un champ de saisie. */
-.res-etape {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    background: var(--accent-light);
-    border-radius: var(--radius-md);
-    padding: 20px 20px 20px 20px;
-    margin-bottom: 16px;
-}
-
-.res-etape + .res-etape {
-  margin-top: -8px;
-}
-
-.res-etape-cle {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--primary);
-  opacity: 0.75;
-  line-height: 1.35;
-}
-
-.res-etape-valeur {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.3px;
-  color: var(--primary);
-  line-height: 1.2;
-}
-
-.res-etape-trace {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--primary);
-  opacity: 0.7;
-}
-
-.res-etape.fort {
-  border-left-color: var(--primary);
-}
-
-.res-etape.fort .res-etape-valeur {
-  font-size: 23px;
-}
-
-.res-etape.vide .res-etape-valeur {
-  opacity: 0.4;
-}
-
-/* ─── NIVEAU 1 : LA RÉPONSE ──────────────────────────────
-   Une seule par page. */
-.res-primaire {
-  background: var(--primary);
-  border-radius: var(--radius-lg);
-  padding: 15px 16px;
-  color: #fff;
-  margin-bottom: 16px;
-}
-
-.res-primaire-cle {
-  display: block;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  opacity: 0.7;
-}
-
-.res-primaire-valeur {
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.7px;
-  line-height: 1.1;
-  margin: 6px 0 0;
-}
-
-.res-primaire-sep {
-  height: 1px;
-  background: rgba(255, 255, 255, 0.16);
-  margin: 13px 0 11px;
-}
-
-.res-primaire-repas {
-  display: flex;
-  gap: 7px;
-}
-
-.res-primaire-repas button {
-  flex: 1;
-  min-width: 0;
-  min-height: 38px;
-  padding: 8px 4px;
-  background: rgba(255, 255, 255, 0.12);
-  border: none;
-  border-radius: 11px;
-  font-family: var(--font);
-  font-size: 12px;
-  font-weight: 700;
-  color: #fff;
-}
-
-.res-primaire-repas button.actif {
-  background: #fff;
-  color: var(--primary);
-}
-
-.res-primaire-note {
-  font-size: 13px;
-  font-weight: 700;
-  opacity: 0.85;
-  margin: 10px 0 0;
-}
-
-/* Unité, dans les deux niveaux */
-.res-unite {
-  font-size: 13px;
-  font-weight: 700;
-  opacity: 0.7;
-  margin-left: 4px;
-}
-
-.res-primaire .res-unite {
-  font-size: 15px;
-  opacity: 0.8;
-}
-
-/* ─── LIEN D'ACTION SOUS UN CHAMP ────────────────────────
-   Sert à révéler le facteur personnalisé. */
-.res-lien {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 8px 14px;
-  background: rgba(37, 77, 86, 0.06);
-  border: 1.5px solid rgba(37, 77, 86, 0.25);
-  border-radius: 10px;
-  font-family: var(--font);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--primary);
-  cursor: pointer;
-}
-
-.res-lien i {
-  font-size: 16px;
-}
-
-/* ─── BARRE DE RÉSULTAT COLLANTE ─────────────────────────
-   --calc-nav-h est mesurée à l'exécution par la page.
-   z-index 110 pour passer devant .bottom-nav-v2 (100). */
-.res-barre {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--calc-nav-h, 66px) + 10px);
-  width: calc(100% - 24px);
-  max-width: 520px;
-  z-index: 110;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: var(--primary);
-  border-radius: var(--radius-lg);
-  padding: 11px 12px 11px 15px;
-  box-shadow: 0 8px 22px rgba(33, 48, 88, 0.28);
-}
-
-.res-barre-texte {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.res-barre-cle {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: #fff;
-  opacity: 0.65;
-}
-
-.res-barre-valeur {
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -0.4px;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.res-barre-btn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 9px 15px;
-  background: #fff;
-  border: none;
-  border-radius: var(--radius-pill);
-  font-family: var(--font);
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--primary);
-}
-
-.res-barre-btn i {
-  font-size: 16px;
-}
-
-/* Réserve la place sous le dernier bloc pour que la barre
-   ne masque jamais l'avertissement. */
-.res-barre-espace {
-  height: 86px;
-}
-/* ═══════════════════════════════════════════════════════════
    PAGE TRANSFUSION SANGUINE
-   À ajouter à index.css, après le système de résultats
-   (.res-primaire, .res-etape), que cette page réutilise.
 
    Le bloc .bloc-repli est volontairement générique : c'est le
    même motif que .rcr-groupe sur la page RCR. Quand tu voudras
@@ -13274,6 +12946,8 @@ button.perso-etape-num { cursor: pointer; }
   font-family: var(--font); font-size: 17px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums;
 }
 .fluido-poids-champ input::placeholder { font-size: 14px; font-weight: 500; color: var(--text-hint); }
+/* Champ sans unité à sa droite : même marge intérieure qu'à gauche. */
+.fluido-poids-champ:has(> input:last-child) { padding-right: 14px; }
 .fluido-poids-champ input:focus { outline: none; }
 .fluido-unites { display: flex; flex-shrink: 0; padding: 3px; border-radius: 999px; background: var(--accent-light); }
 .fluido-unites button {
@@ -13360,8 +13034,6 @@ button.perso-etape-num { cursor: pointer; }
 
 /* ─── Dilution (C1 × V1 = C2 × V2) ─── */
 .dil-page { display: flex; flex-direction: column; gap: 22px; padding-bottom: 24px; }
-.dil-section { display: flex; flex-direction: column; gap: 10px; }
-.dil-section-titre { margin: 0 2px; font-family: var(--font); font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--text-primary); }
 /* Je cherche : trois choix, le choisi en carte blanche. */
 .dil-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--accent-light); }
 .dil-modes button {
@@ -13373,50 +13045,15 @@ button.perso-etape-num { cursor: pointer; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 12px;
   background: #F3F1FB; font-family: var(--font); font-size: 14px; font-weight: 600; color: #5E4BB0;
 }
-.dil-formule sub, .dil-resultat sub { font-size: 0.7em; }
+.dil-formule sub { font-size: 0.7em; }
 .dil-formule .ti { font-size: 17px; color: #8E80D8; }
 /* Champs : pastille C1 / V1 / V2 et unité à droite. */
-.dil-champ { display: flex; flex-direction: column; gap: 6px; }
 .dil-etiquette { display: flex; align-items: center; gap: 8px; margin: 0 2px; font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
 .dil-code {
   display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 20px; padding: 0 5px; box-sizing: border-box;
   border-radius: 6px; background: #ECEAF4; font-size: 11px; font-weight: 700; color: var(--text-hint);
 }
-.dil-saisie {
-  display: flex; align-items: center; gap: 8px; height: 50px; box-sizing: border-box; padding: 0 6px 0 16px;
-  border: 1px solid #E2DDF3; border-radius: 14px; background: #F8F6FD;
-}
-.dil-saisie:focus-within { border-color: #9C8FE0; background: #FFFFFF; }
-.dil-saisie input {
-  flex: 1; min-width: 0; padding: 0; border: none; background: none;
-  font-family: var(--font); font-size: 16px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums;
-}
-.dil-saisie input:focus { outline: none; }
-.dil-unite-fixe { padding-right: 10px; font-size: 14px; font-weight: 600; color: var(--text-hint); }
-.dil-unites { display: flex; flex-shrink: 0; padding: 3px; border-radius: 999px; background: var(--accent-light); }
-.dil-unites button {
-  min-width: 34px; height: 30px; padding: 0 10px; border: none; border-radius: 999px; background: none; cursor: pointer;
-  font-family: var(--font); font-size: 13px; font-weight: 600; color: var(--text-hint);
-}
-.dil-unites button.actif { background: var(--primary); color: #FFFFFF; }
 /* Résultat : carte menthe. */
-.dil-resultat { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 16px; background: var(--primary-light); color: var(--text-primary); }
-.dil-resultat-entete { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
-.dil-resultat-titre { font-size: 13px; font-weight: 600; }
-.dil-resultat .dil-unites { background: rgba(255, 255, 255, 0.55); }
-.dil-resultat-valeur { font-size: 32px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.dil-resultat-valeur span { font-size: 17px; font-weight: 600; }
-.dil-resultat-calcul { font-size: 12.5px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.dil-resultat-ligne {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 10px;
-  border-top: 1px solid rgba(33, 48, 88, 0.14); font-size: 13.5px;
-}
-.dil-resultat-ligne strong { font-size: 15px; font-variant-numeric: tabular-nums; }
-.dil-erreur {
-  display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px;
-  background: #FBEDE3; font-size: 13px; color: #8A4A1F;
-}
-.dil-erreur .ti { flex-shrink: 0; margin-top: 1px; font-size: 16px; }
 
 /* ─── AJOUTER UN MÉDICAMENT (medf) ─────────────── */
 
@@ -13820,9 +13457,6 @@ button.perso-etape-num { cursor: pointer; }
   gap: 12px;
 }
 
-
-
-
 .acc-lien,
 .rech-lien {
   padding: 4px 0;
@@ -13839,13 +13473,6 @@ button.perso-etape-num { cursor: pointer; }
   font-size: 12px;
   color: var(--text-hint);
 }
-
-
-
-
-
-
-
 
 .acc-references {
   display: grid;
@@ -13932,9 +13559,6 @@ button.perso-etape-num { cursor: pointer; }
 .icone-element .ti {
   font-size: 18px;
 }
-
-
-
 
 /* Étoile d'épinglage (en-tête, recherche, onglet Favoris) */
 .etoile-favori {
@@ -18121,31 +17745,33 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
 .proto-total { flex-wrap: wrap; }
 .proto-voie-conflit--total { margin-top: 2px; }
 
-/* ─── CRI : sections en cartes blanches sur fond lilas pâle ───
+/* ─── OUTILS : sections en cartes blanches sur fond lilas pâle ───
+   Modèle de la page CRI, repris par tous les outils de calcul.
    Un seul grand titre (celui de la page) ; de petits titres de section ;
    le résultat mis en avant, et rappelé en bas tant qu'il n'est pas à
    l'écran. */
-body:has(.cri-page) .header,
-body:has(.cri-page) .contenu-principal {
+body:has(.outil-page, .fluido-page, .rcr-page) .header,
+body:has(.outil-page, .fluido-page, .rcr-page) .contenu-principal {
   background: #F6F4FB;
 }
-.cri { display: flex; flex-direction: column; gap: 22px; }
-.cri-page { padding-bottom: 120px; }
-.cri-section { display: flex; flex-direction: column; gap: 8px; }
-.cri-carte { display: flex; flex-direction: column; gap: 14px; }
-.cri-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cri-ligne > label,
-.cri-etiquette { font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--text-primary); }
-.cri-ligne .fluido-poids-champ { flex: 0 1 210px; min-width: 150px; }
-.cri-ligne .fluido-poids-champ.cri-champ--court { flex-basis: 160px; min-width: 130px; }
-.cri-unite { flex-shrink: 0; padding: 0 8px; font-family: var(--font); font-size: 12.5px; font-weight: 600; color: var(--text-hint); white-space: nowrap; }
-.cri-sous { margin: -6px 0 0; font-family: var(--font); font-size: 12.5px; color: var(--text-hint); text-align: right; font-variant-numeric: tabular-nums; }
-.cri-sous--ligne { margin: 0; }
-.cri-sac { display: flex; flex-direction: column; gap: 8px; }
-.cri-sac .fluido-valeurs { gap: 6px; }
-.cri-sac .fluido-valeur-btn { min-height: 38px; padding: 6px 12px; border-radius: 999px; font-size: 13.5px; }
-.cri-sep { height: 1px; margin: 0 -16px; background: #EEEBF5; }
-.cri-ajout {
+.outil { display: flex; flex-direction: column; gap: 22px; }
+.outil-page { padding-bottom: 120px; }
+.outil-section { display: flex; flex-direction: column; gap: 8px; }
+.outil-carte { display: flex; flex-direction: column; gap: 14px; }
+.outil-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.outil-ligne > label,
+.outil-etiquette { font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.outil-ligne .fluido-poids-champ { flex: 0 1 210px; min-width: 150px; }
+.outil-ligne .fluido-poids-champ.outil-champ--court { flex-basis: 160px; min-width: 130px; }
+.outil-unite { flex-shrink: 0; padding: 0 8px; font-family: var(--font); font-size: 12.5px; font-weight: 600; color: var(--text-hint); white-space: nowrap; }
+.outil-sous { margin: -6px 0 0; font-family: var(--font); font-size: 12.5px; line-height: 1.4; color: var(--text-hint); text-align: right; font-variant-numeric: tabular-nums; }
+.outil-sous--ligne { margin: 0; }
+.outil-sous--gauche { text-align: left; }
+.outil-bloc { display: flex; flex-direction: column; gap: 8px; }
+.outil-bloc .fluido-valeurs { gap: 6px; }
+.outil-bloc .fluido-valeur-btn { min-height: 38px; padding: 6px 12px; border-radius: 999px; font-size: 13.5px; }
+.outil-sep { height: 1px; margin: 0 -16px; background: #EEEBF5; }
+.outil-ajout {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
@@ -18159,20 +17785,36 @@ body:has(.cri-page) .contenu-principal {
   color: var(--violet-action);
   cursor: pointer;
 }
-.cri-alerte { display: flex; align-items: center; gap: 6px; margin: -8px 2px 0; font-family: var(--font); font-size: 13px; font-weight: 600; color: var(--accent-red); }
+.outil-alerte { display: flex; align-items: center; gap: 6px; margin: -8px 2px 0; font-family: var(--font); font-size: 13px; font-weight: 600; color: var(--accent-red); }
+.outil-select {
+  width: 100%; height: 44px; box-sizing: border-box; padding: 0 36px 0 14px;
+  border: 1px solid #E2DDF3; border-radius: 999px; background-color: #F8F6FD;
+  font-family: var(--font); font-size: 14.5px; font-weight: 600; color: var(--text-primary);
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7F7A' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center;
+}
+.outil-select:focus { outline: none; border-color: #9C8FE0; background-color: #FFFFFF; }
+.outil-ligne .outil-select { flex: 0 1 210px; min-width: 130px; width: auto; }
+.outil-carte .selecteur-segments .segment { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+.outil-page .demarche-card { border-color: #E3E1EB; background: #fff; border-radius: 16px; padding: 14px 16px; }
+.outil-page .calc-avertissement { background: #F3F2F8; border-color: transparent; border-radius: 12px; color: var(--text-hint); font-size: 11.5px; }
+.outil-page .calc-avertissement .ti { color: var(--text-hint); }
 
 /* Résultat */
-.cri-resultat { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-color: transparent; box-shadow: 0 6px 20px rgba(47, 27, 94, 0.10); }
-.cri-resultat .fluido-entretien-valeur span { font-size: 18px; font-weight: 600; color: var(--text-hint); }
-.cri-etapes { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0; padding: 12px; border-radius: 12px; background: #F6F4FB; list-style: none; font-family: var(--font); font-size: 13.5px; line-height: 1.4; color: var(--primary); }
-.cri-etapes li { display: flex; gap: 10px; }
-.cri-num { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); font-size: 12px; color: #fff; }
-.cri-charge { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; border-top: 1px dashed #E3E1EB; font-family: var(--font); font-size: 14px; color: var(--primary); }
-.cri-charge b { font-size: 17px; font-variant-numeric: tabular-nums; }
-.cri-page .demarche-card { border-color: #E3E1EB; background: #fff; }
+.outil-resultat { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-color: transparent; box-shadow: 0 6px 20px rgba(47, 27, 94, 0.10); }
+.outil-resultat .fluido-entretien-valeur span { font-size: 18px; font-weight: 600; color: var(--text-hint); }
+.outil-resultat-entete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.outil-etapes { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0; padding: 12px; border-radius: 12px; background: #F6F4FB; list-style: none; font-family: var(--font); font-size: 13.5px; line-height: 1.4; color: var(--primary); }
+.outil-etapes li { display: flex; gap: 10px; }
+.outil-num { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); font-size: 12px; color: #fff; }
+.outil-detail { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 10px; border-top: 1px dashed #E3E1EB; font-family: var(--font); font-size: 14px; color: var(--primary); }
+.outil-detail b { flex-shrink: 0; font-size: 16px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.outil-detail + .outil-detail { padding-top: 0; border-top: none; }
+.outil-note { margin: 0; font-family: var(--font); font-size: 12.5px; line-height: 1.45; color: var(--text-hint); }
 
 /* Rappel du résultat, posé au-dessus de la barre du bas */
-.cri-barre {
+.outil-barre {
   position: fixed;
   bottom: calc(var(--fluido-nav-h) + 6px);
   left: 50%;
@@ -18192,7 +17834,34 @@ body:has(.cri-page) .contenu-principal {
   text-align: left;
   cursor: pointer;
 }
-.cri-barre-textes { display: flex; flex-direction: column; line-height: 1.2; }
-.cri-barre-etiquette { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
-.cri-barre-valeur { font-size: 20px; font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
-.cri-barre-voir { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--violet-action); }
+.outil-barre-textes { display: flex; flex-direction: column; line-height: 1.2; }
+.outil-barre-etiquette { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.outil-barre-valeur { font-size: 20px; font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
+.outil-barre-voir { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--violet-action); }
+
+/* CRI : choix du sac et dose de charge */
+.cri-charge { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; border-top: 1px dashed #E3E1EB; font-family: var(--font); font-size: 14px; color: var(--primary); }
+.cri-charge b { font-size: 17px; font-variant-numeric: tabular-nums; }
+
+/* Choix dans une liste (espèce...), à droite d'une rangée */
+.outil-choix {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 12px 0 8px;
+  border: 1px solid #E2DDF3; border-radius: 999px; background: #F8F6FD; cursor: pointer;
+  font-family: var(--font); font-size: 14.5px; font-weight: 600; color: var(--text-primary);
+}
+.outil-choix img { width: 28px; height: 28px; object-fit: contain; }
+.outil-choix .ti { font-size: 16px; color: var(--text-hint); }
+.outil-ligne .fluido-poids-champ.outil-champ--date { flex-basis: 190px; min-width: 160px; padding-right: 12px; }
+.outil-champ--date input { font-size: 15px; font-weight: 600; }
+.outil-valeur--texte { font-size: 22px; line-height: 1.3; }
+.outil-texte { margin: 0; font-family: var(--font); font-size: 13.5px; line-height: 1.55; color: var(--text-secondary); }
+.mb-point { display: inline-flex; align-items: center; gap: 8px; }
+.mb-point i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.conversion-espece { display: inline-flex; align-items: center; gap: 8px; }
+.conversion-espece img { width: 22px; height: 22px; }
+.tempo-carte { align-items: center; text-align: center; }
+.tempo-valeur { font-size: 56px; display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+.tempo-valeur span { font-size: 14px; }
+.outil .tempo-btn { align-self: center; }
+.tempo-reset { align-self: center; }
+.tempo-reset:disabled { opacity: 0.4; cursor: default; }

@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react'
-import { t } from '../lib/i18n'
+import { useState, useMemo, useRef } from 'react'
+import { t, decimal } from '../lib/i18n'
 import SelecteurEspece from '../components/SelecteurEspece'
+import BarreResultat from '../components/BarreResultat'
 
 /* ════════════════════════════════════════════════════════════
    TRANSFUSION SANGUINE
@@ -130,6 +131,9 @@ export default function TransfusionSanguine() {
   const [htProduit, setHtProduit] = useState('')
   const [dosePlasma, setDosePlasma] = useState(15)
   const [blocsOuverts, setBlocsOuverts] = useState([])
+  const [demarcheOuverte, setDemarcheOuverte] = useState(false)
+  // Carte du résultat, rappelée en bas tant qu'elle n'est pas à l'écran.
+  const refResultat = useRef(null)
 
   const produit = PRODUITS[produitId]
 
@@ -219,188 +223,208 @@ export default function TransfusionSanguine() {
     )
   }
 
+  function changerUnitePoids(unite) {
+    if (unite === unitePoids) return
+    const v = parseFloat(poids)
+    if (v > 0) setPoids(String(unite === 'kg' ? arrondir(v / 2.205, 2) : arrondir(v * 2.205, 1)))
+    setUnitePoids(unite)
+  }
+
+  // Champ d'hématocrite, en %.
+  function champHt(id, label, valeur, onChange, exemple) {
+    return (
+      <div className="outil-ligne">
+        <label htmlFor={id}>{label}</label>
+        <div className="fluido-poids-champ outil-champ--court">
+          <input
+            id={id}
+            type="text"
+            inputMode="decimal"
+            value={valeur}
+            onChange={e => onChange(e.target.value.replace(',', '.'))}
+            placeholder={`Ex: ${exemple}`}
+          />
+          <span className="outil-unite">%</span>
+        </div>
+      </div>
+    )
+  }
+
+  const n = v => decimal(formaterNombre(v))
+  const poidsTexte = decimal(arrondir(poidsKg, 2))
+
   return (
-    <div className="page-calculateurs">
-      <div className="calc-form">
+    <div className="page-calculateurs outil-page">
+      <div className="outil">
 
         {/* ─── PRODUIT ────────────────────────── */}
-        <div className="champ">
-          <label>{t('Produit sanguin')}</label>
-          <div className="fluido-valeurs">
-            {Object.values(PRODUITS).map(p => (
-              <button
-                key={p.id}
-                type="button"
-                className={`fluido-valeur-btn ${produitId === p.id ? 'actif' : ''}`}
-                onClick={() => changerProduit(p.id)}
-              >
-                {p.court}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ─── ESPÈCE ─────────────────────────── */}
-        <div className="champ">
-          <label>{t('Espèce')}</label>
-          <SelecteurEspece valeur={espece} onChange={setEspece} />
-          {produit.avecHematocrite && (
-            <p className="range-hint">
-              {t('Volume sanguin utilisé :')} <strong>{VOLUME_SANGUIN[espece]} mL/kg</strong>
-            </p>
-          )}
-        </div>
-
-        {/* ─── POIDS ──────────────────────────── */}
-        <div className="champ">
-          <label>{t('Poids de l\'animal')}</label>
-          <div className="champ-input">
-            <div className="champ-icone-wrapper">
-              <img src="/icone-poids.svg" alt="poids" />
-            </div>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={poids}
-              onChange={e => setPoids(e.target.value.replace(',', '.'))}
-              placeholder="Ex: 10"
-            />
-            <div className="radio-groupe">
-              <button className={`radio-btn ${unitePoids === 'kg' ? 'active' : ''}`} onClick={() => setUnitePoids('kg')}>kg</button>
-              <button className={`radio-btn ${unitePoids === 'lb' ? 'active' : ''}`} onClick={() => setUnitePoids('lb')}>lb</button>
-            </div>
-          </div>
-        </div>
-
-        {/* ─── HÉMATOCRITES, SANG COMPLET ET CULOT ─ */}
-        {produit.avecHematocrite ? (
-          <>
-            <div className="conversion-deux-colonnes">
-              <div className="champ">
-                <label>{t('Hématocrite actuel')}</label>
-                <div className="champ-input">
-                  <div className="champ-icone-wrapper">
-                    <img src="/icone-sang.svg" alt={t('hématocrite actuel')} style={{ width: 30, height: 30 }} />
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={htActuel}
-                    onChange={e => setHtActuel(e.target.value.replace(',', '.'))}
-                    placeholder="Ex: 15"
-                  />
-                  <span className="unite-fixe">%</span>
-                </div>
-              </div>
-              <div className="champ">
-                <label>{t('Hématocrite souhaité')}</label>
-                <div className="champ-input">
-                  <div className="champ-icone-wrapper">
-                    <img src="/icone-sang.svg" alt={t('hématocrite souhaité')} style={{ width: 30, height: 30 }}/>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={htSouhaite}
-                    onChange={e => setHtSouhaite(e.target.value.replace(',', '.'))}
-                    placeholder="Ex: 25"
-                  />
-                  <span className="unite-fixe">%</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="champ">
-              <label>{produit.libelleHt}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <img src="/icone-sang.svg" alt={produit.libelleHt}style={{ width: 30, height: 30 }} />
-                </div>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={htProduit}
-                  onChange={e => setHtProduit(e.target.value.replace(',', '.'))}
-                  placeholder={`Ex: ${produit.exempleHt}`}
-                />
-                <span className="unite-fixe">%</span>
-              </div>
-              <p className="range-hint">{produit.indiceHt}</p>
-            </div>
-          </>
-        ) : (
-          /* ─── DOSE, PLASMA ─────────────────── */
-          <div className="champ">
-            <label>{t('Dose')}</label>
-            <div className="fluido-valeurs">
-              {produit.doses.map(d => (
+        <section className="outil-section" aria-labelledby="transf-produit">
+          <h2 id="transf-produit" className="fluido-section-entete">{t('Produit sanguin')}</h2>
+          <div className="fluido-carte outil-carte outil-bloc">
+            <div className="fluido-valeurs" role="radiogroup" aria-labelledby="transf-produit">
+              {Object.values(PRODUITS).map(p => (
                 <button
-                  key={d}
+                  key={p.id}
                   type="button"
-                  className={`fluido-valeur-btn ${dosePlasma === d ? 'actif' : ''}`}
-                  onClick={() => setDosePlasma(d)}
+                  role="radio"
+                  aria-checked={produitId === p.id}
+                  className={`fluido-valeur-btn ${produitId === p.id ? 'actif' : ''}`}
+                  onClick={() => changerProduit(p.id)}
                 >
-                  {d} mL/kg
+                  {p.court}
                 </button>
               ))}
             </div>
-            <p className="range-hint">
-              {t('Le plasma se dose au poids. L\'hématocrite n\'entre pas dans le calcul.')}
-            </p>
           </div>
+        </section>
+
+        {/* ─── PATIENT ────────────────────────── */}
+        <section className="outil-section" aria-labelledby="transf-patient">
+          <h2 id="transf-patient" className="fluido-section-entete">{t('Patient')}</h2>
+          <div className="fluido-carte outil-carte">
+            <div className="outil-ligne">
+              <span className="outil-etiquette">{t('Espèce')}</span>
+              <div className="fluido-espece">
+                <SelecteurEspece valeur={espece} onChange={setEspece} />
+              </div>
+            </div>
+            {produit.avecHematocrite && (
+              <p className="outil-sous">
+                {t('Volume sanguin utilisé :')} <strong>{VOLUME_SANGUIN[espece]} mL/kg</strong>
+              </p>
+            )}
+            <div className="outil-ligne">
+              <label htmlFor="transf-poids">{t('Poids du patient')}</label>
+              <div className="fluido-poids-champ outil-champ--court">
+                <input
+                  id="transf-poids"
+                  type="text"
+                  inputMode="decimal"
+                  value={poids}
+                  onChange={e => setPoids(e.target.value.replace(',', '.'))}
+                  placeholder={t('Poids')}
+                />
+                <div className="fluido-unites" role="radiogroup" aria-label={t('Unité de poids')}>
+                  {['kg', 'lb'].map(u => (
+                    <button key={u} type="button" role="radio" aria-checked={unitePoids === u}
+                      className={unitePoids === u ? 'actif' : ''} onClick={() => changerUnitePoids(u)}>
+                      {u}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ─── HÉMATOCRITES OU DOSE ───────────── */}
+        {produit.avecHematocrite ? (
+          <section className="outil-section" aria-labelledby="transf-ht">
+            <h2 id="transf-ht" className="fluido-section-entete">{t('Hématocrites')}</h2>
+            <div className="fluido-carte outil-carte">
+              {champHt('transf-ht-actuel', t('Hématocrite actuel'), htActuel, setHtActuel, '15')}
+              {champHt('transf-ht-souhaite', t('Hématocrite souhaité'), htSouhaite, setHtSouhaite, '25')}
+              <div className="outil-sep"></div>
+              {champHt('transf-ht-produit', produit.libelleHt, htProduit, setHtProduit, produit.exempleHt)}
+              <p className="outil-sous">{produit.indiceHt}</p>
+            </div>
+          </section>
+        ) : (
+          <section className="outil-section" aria-labelledby="transf-dose">
+            <h2 id="transf-dose" className="fluido-section-entete">{t('Dose')}</h2>
+            <div className="fluido-carte outil-carte outil-bloc">
+              <div className="fluido-valeurs" role="radiogroup" aria-labelledby="transf-dose">
+                {produit.doses.map(d => (
+                  <button
+                    key={d}
+                    type="button"
+                    role="radio"
+                    aria-checked={dosePlasma === d}
+                    className={`fluido-valeur-btn ${dosePlasma === d ? 'actif' : ''}`}
+                    onClick={() => setDosePlasma(d)}
+                  >
+                    {d} mL/kg
+                  </button>
+                ))}
+              </div>
+              <p className="outil-sous outil-sous--gauche">
+                {t('Le plasma se dose au poids. L\'hématocrite n\'entre pas dans le calcul.')}
+              </p>
+            </div>
+          </section>
         )}
 
         {/* ─── MESSAGE DE SAISIE ──────────────── */}
         {calcul.message && (
-          <p className="range-hint" style={{ color: 'var(--accent-red)', fontWeight: 600 }}>
-            <i className="ti ti-alert-circle" style={{ marginRight: 4 }}></i>
+          <p className="outil-alerte">
+            <i className="ti ti-alert-circle" aria-hidden="true"></i>
             {calcul.message}
           </p>
         )}
 
         {/* ─── RÉSULTAT ───────────────────────── */}
-        <div className="res-primaire">
-          <span className="res-primaire-cle">{t('Volume à transfuser')}</span>
-          <p className="res-primaire-valeur">
-            {volume !== null ? formaterNombre(volume) : '—'}
-            <span className="res-unite">mL</span>
-          </p>
-          {volume !== null && produit.avecHematocrite && (
-            <>
-              <div className="res-primaire-sep"></div>
-              <p className="res-primaire-note">
-                {t('{dose} mL/kg · plage usuelle jusqu\'à {max} mL/kg', { dose: formaterNombre(mlParKg), max: produit.plageMax })}
-              </p>
-            </>
-          )}
-        </div>
-
-        {horsPlage && (
-          <div className="transf-alerte">
-            <i className="ti ti-alert-triangle"></i>
-            {t('{dose} mL/kg dépasse la plage usuelle de {max} mL/kg pour ce produit. Soit la cible d\'hématocrite est ambitieuse et demandera plus d\'une administration, soit une valeur est mal saisie.', { dose: formaterNombre(mlParKg), max: produit.plageMax })}
-          </div>
-        )}
-
-        {/* ─── ADMINISTRATION ─────────────────── */}
         {volume !== null && (
-          <div className="res-etape fort">
-            <span className="res-etape-cle">{t('Administration')}</span>
-            <span className="res-etape-valeur">
-              {formaterNombre(debitDepart)}
-              <span className="res-unite">{t('mL/h au départ')}</span>
-            </span>
-            <span className="res-etape-trace">
-              {t('{debit} mL/kg/h pendant les 10 à 15 premières minutes, puis augmenter par paliers aux 10 à 15 minutes en l\'absence de réaction.', { debit: DEBIT_DEPART })}
-            </span>
-            <span className="res-etape-trace">
-              {t('Pour terminer en {n} heures, viser une moyenne de', { n: DUREE_MAX_HEURES })}{' '}
-              <strong>{formaterNombre(debitMoyen)} mL/h</strong>. {t('Ne pas dépasser cette durée pour une même poche.')}
-            </span>
-          </div>
+          <section className="outil-section" aria-labelledby="transf-resultat">
+            <h2 id="transf-resultat" className="fluido-section-entete">{t('Résultat')}</h2>
+            <div className="fluido-carte outil-resultat" ref={refResultat} aria-live="polite">
+              <span className="fluido-etiquette">{t('Volume à transfuser')}</span>
+              <strong className="fluido-entretien-valeur">{n(volume)} <span>mL</span></strong>
+              {produit.avecHematocrite && (
+                <p className="outil-note">
+                  {t('{dose} mL/kg · plage usuelle jusqu\'à {max} mL/kg', { dose: n(mlParKg), max: produit.plageMax })}
+                </p>
+              )}
+              {horsPlage && (
+                <div className="transf-alerte">
+                  <i className="ti ti-alert-triangle"></i>
+                  {t('{dose} mL/kg dépasse la plage usuelle de {max} mL/kg pour ce produit. Soit la cible d\'hématocrite est ambitieuse et demandera plus d\'une administration, soit une valeur est mal saisie.', { dose: n(mlParKg), max: produit.plageMax })}
+                </div>
+              )}
+              <div className="outil-detail">
+                <span>{t('Débit de départ')}</span>
+                <b>{n(debitDepart)} mL/h</b>
+              </div>
+              <div className="outil-detail">
+                <span>{t('Débit moyen pour finir en {n} h', { n: DUREE_MAX_HEURES })}</span>
+                <b>{n(debitMoyen)} mL/h</b>
+              </div>
+              <ol className="outil-etapes">
+                <li><b className="outil-num">1</b><span>{t('{debit} mL/kg/h pendant les 10 à 15 premières minutes, puis augmenter par paliers aux 10 à 15 minutes en l\'absence de réaction.', { debit: decimal(DEBIT_DEPART) })}</span></li>
+                <li><b className="outil-num">2</b><span>{t('Ne pas dépasser {n} heures pour une même poche.', { n: DUREE_MAX_HEURES })}</span></li>
+              </ol>
+            </div>
+
+            {/* Démarche de calcul, repliée */}
+            <div className="demarche-card">
+              <button type="button" className="demarche-header" onClick={() => setDemarcheOuverte(o => !o)} aria-expanded={demarcheOuverte}>
+                <h2>{t('Démarche de calcul')}</h2>
+                <i className={`ti ${demarcheOuverte ? 'ti-chevron-up' : 'ti-chevron-down'}`} aria-hidden="true"></i>
+              </button>
+              {demarcheOuverte && (
+                <div className="demarche-contenu">
+                  {[
+                    unitePoids === 'lb' && [t('Poids en kg'), `${decimal(parseFloat(poids))} lb ÷ 2,205 = ${poidsTexte} kg`],
+                    produit.avecHematocrite
+                      ? [t('Volume à transfuser'), `(${decimal(htSouhaite)} − ${decimal(htActuel)}) ÷ ${decimal(htProduit)} × ${VOLUME_SANGUIN[espece]} mL/kg × ${poidsTexte} kg = ${n(volume)} mL`]
+                      : [t('Volume à transfuser'), `${dosePlasma} mL/kg × ${poidsTexte} kg = ${n(volume)} mL`],
+                    [t('Débit de départ'), `${decimal(DEBIT_DEPART)} mL/kg/h × ${poidsTexte} kg = ${n(debitDepart)} mL/h`],
+                    [t('Débit moyen pour finir en {n} h', { n: DUREE_MAX_HEURES }), `${n(volume)} mL ÷ ${DUREE_MAX_HEURES} h = ${n(debitMoyen)} mL/h`],
+                  ].filter(Boolean).map(([titre, calculTexte], i) => (
+                    <div key={titre} className="demarche-etape">
+                      <span className="demarche-num">{i + 1}</span>
+                      <div>
+                        <p className="demarche-titre">{titre}</p>
+                        <p className="demarche-calcul">{calculTexte}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
         )}
 
-        {/* ─── TYPAGE ─────────────────────────── */}
+        {/* ─── AVANT DE TRANSFUSER ────────────── */}
         <div className="transf-typage">
           <div className="transf-typage-titre">
             <i className="ti ti-test-pipe"></i>
@@ -412,39 +436,41 @@ export default function TransfusionSanguine() {
         </div>
 
         {/* ─── BLOCS REPLIÉS ──────────────────── */}
-        {blocReplie('materiel', 'ti-box', t('Matériel'), (
-          <>
-            <ul className="transf-liste">
-              {MATERIEL_COMMUN.map((m, i) => <li key={i}>{m}</li>)}
-            </ul>
-            <p className="transf-sous-titre">{t('Gros volumes')}</p>
-            <ul className="transf-liste">
-              {MATERIEL_GROS.map((m, i) => <li key={i}>{m}</li>)}
-            </ul>
-            <p className="transf-sous-titre">{t('Petits volumes')}</p>
-            <ul className="transf-liste">
-              {MATERIEL_PETIT.map((m, i) => <li key={i}>{m}</li>)}
-            </ul>
-          </>
-        ))}
+        <div className="outil-section">
+          {blocReplie('materiel', 'ti-box', t('Matériel'), (
+            <>
+              <ul className="transf-liste">
+                {MATERIEL_COMMUN.map((m, i) => <li key={i}>{m}</li>)}
+              </ul>
+              <p className="transf-sous-titre">{t('Gros volumes')}</p>
+              <ul className="transf-liste">
+                {MATERIEL_GROS.map((m, i) => <li key={i}>{m}</li>)}
+              </ul>
+              <p className="transf-sous-titre">{t('Petits volumes')}</p>
+              <ul className="transf-liste">
+                {MATERIEL_PETIT.map((m, i) => <li key={i}>{m}</li>)}
+              </ul>
+            </>
+          ))}
 
-        {blocReplie('procedure', 'ti-list-numbers', t('Procédure'), (
-          <>
-            <ol className="transf-etapes">
-              {ETAPES.map((e, i) => <li key={i}>{e}</li>)}
-            </ol>
-            <div className="transf-astuce">
-              <i className="ti ti-bulb"></i>
-              {t('Chez un petit patient à débit lent, purger aussi le prolongateur en T, sinon le produit n\'atteindra pas l\'animal durant le premier palier.')}
-            </div>
-          </>
-        ))}
+          {blocReplie('procedure', 'ti-list-numbers', t('Procédure'), (
+            <>
+              <ol className="transf-etapes">
+                {ETAPES.map((e, i) => <li key={i}>{e}</li>)}
+              </ol>
+              <div className="transf-astuce">
+                <i className="ti ti-bulb"></i>
+                {t('Chez un petit patient à débit lent, purger aussi le prolongateur en T, sinon le produit n\'atteindra pas l\'animal durant le premier palier.')}
+              </div>
+            </>
+          ))}
 
-        {blocReplie('surveillance', 'ti-stethoscope', t('Surveillance'), (
-          <ul className="transf-liste">
-            {SURVEILLANCE.map((s, i) => <li key={i}>{s}</li>)}
-          </ul>
-        ))}
+          {blocReplie('surveillance', 'ti-stethoscope', t('Surveillance'), (
+            <ul className="transf-liste">
+              {SURVEILLANCE.map((s, i) => <li key={i}>{s}</li>)}
+            </ul>
+          ))}
+        </div>
 
         {/* ─── AVERTISSEMENT ──────────────────── */}
         <div className="calc-avertissement">
@@ -453,6 +479,8 @@ export default function TransfusionSanguine() {
         </div>
 
       </div>
+
+      <BarreResultat cible={refResultat} etiquette={t('Volume à transfuser')} valeur={volume !== null ? `${n(volume)} mL` : null} />
     </div>
   )
 }

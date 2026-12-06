@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect } from 'react'
-import { t, enAnglais } from '../lib/i18n'
+import { useState, useMemo, useRef } from 'react'
+import { t, enAnglais, decimal } from '../lib/i18n'
 import SelecteurEspece from '../components/SelecteurEspece'
+import BarreResultat from '../components/BarreResultat'
 
 function arrondir(val, decimales = 1) {
   return Math.round(val * Math.pow(10, decimales)) / Math.pow(10, decimales)
@@ -51,19 +52,9 @@ export default function BesoinEnergetique() {
   const [facteurCustom, setFacteurCustom] = useState('')
   const [nbRepas, setNbRepas] = useState(2)
 
-  /* Hauteur réelle de la barre de navigation, pour que la barre
-     de résultat se pose juste au-dessus sur tous les appareils. */
-  useEffect(() => {
-    const nav = document.querySelector('.bottom-nav-v2')
-    if (!nav) return
-    const appliquer = () => {
-      document.documentElement.style.setProperty('--calc-nav-h', `${nav.offsetHeight}px`)
-    }
-    appliquer()
-    const ro = new ResizeObserver(appliquer)
-    ro.observe(nav)
-    return () => ro.disconnect()
-  }, [])
+  const [demarcheOuverte, setDemarcheOuverte] = useState(false)
+  // Carte du résultat, rappelée en bas tant qu'elle n'est pas à l'écran.
+  const refResultat = useRef(null)
 
   // ─── CALCULS ─────────────────────────────────────────
 
@@ -183,172 +174,215 @@ export default function BesoinEnergetique() {
     setFacteurCustom('')
   }
 
+  function changerUnitePoids(unite) {
+    if (unite === unitePoids) return
+    const v = parseFloat(poids)
+    if (v > 0) setPoids(String(unite === 'kg' ? arrondir(v / 2.205, 2) : arrondir(v * 2.205, 1)))
+    setUnitePoids(unite)
+  }
+
+  const horsPlagePoids = bee > 0 && (poidsKg < 2 || poidsKg > 45)
+
   return (
-    <div className="page-calculateurs">
-      <div className="calc-form">
+    <div className="page-calculateurs outil-page">
+      <div className="outil">
 
-        {/* ─── ESPÈCE ─────────────────────────── */}
-        <div className="champ">
-          <label>{t('Choisir l\'espèce')}</label>
-          <SelecteurEspece valeur={espece} onChange={handleEspece} />
-        </div>
-
-        {/* ─── POIDS ──────────────────────────── */}
-        <div className="champ">
-          <label>{t('Poids de l\'animal')}</label>
-          <div className="champ-input">
-            <div className="champ-icone-wrapper">
-              <img src="/icone-poids.svg" alt="poids" />
-            </div>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={poids}
-              onChange={e => setPoids(e.target.value.replace(',', '.'))}
-              placeholder="Ex: 10"
-            />
-            <div className="radio-groupe">
-              <button className={`radio-btn ${unitePoids === 'kg' ? 'active' : ''}`} onClick={() => setUnitePoids('kg')}>kg</button>
-              <button className={`radio-btn ${unitePoids === 'lb' ? 'active' : ''}`} onClick={() => setUnitePoids('lb')}>lb</button>
+        {/* ─── PATIENT ────────────────────────── */}
+        <div className="fluido-carte outil-carte">
+          <div className="outil-ligne">
+            <span className="outil-etiquette">{t('Espèce')}</span>
+            <div className="fluido-espece">
+              <SelecteurEspece valeur={espece} onChange={handleEspece} />
             </div>
           </div>
-        </div>
-
-        {/* ─── BEE (niveau 2 : étape de calcul) ── */}
-        <div className={`res-etape ${bee > 0 ? '' : 'vide'}`}>
-          <span className="res-etape-cle">{t('BEE, besoin énergétique d\'entretien')}</span>
-          <span className="res-etape-valeur">
-            {bee > 0 ? bee : '—'}
-            {bee > 0 && <span className="res-unite">{t('kcal/jour')}</span>}
-          </span>
-          <span className="res-etape-trace">
-            {bee > 0 ? `(30 × ${arrondir(poidsKg, 2)}) + 70` : t('(30 × poids en kg) + 70')}
-          </span>
-        </div>
-
-        {/* La formule linéaire n'est fiable qu'entre 2 et 45 kg environ :
-            hors de cette plage, on montre aussi le résultat de la formule
-            exponentielle, sans remplacer le calcul. */}
-        {bee > 0 && (poidsKg < 2 || poidsKg > 45) && (
-          <div className="calc-avertissement" role="note">
-            <i className="ti ti-alert-triangle" aria-hidden="true"></i>
-            <span>
-              {t('Sous 2 kg ou au-dessus de 45 kg, la formule linéaire perd en précision.')}
-              {' '}{enAnglais ? 'With 70 × weight' : 'Avec 70 × poids'}<sup>{enAnglais ? '0.75' : '0,75'}</sup>{t(', le BEE serait d\'environ {n} kcal/jour.', { n: Math.round(70 * Math.pow(poidsKg, 0.75)) })}
-            </span>
-          </div>
-        )}
-
-        {/* ─── CONDITION ──────────────────────── */}
-        <div className="champ">
-          <label>{t('Condition / stade de vie')}</label>
-
-          {!facteurPerso ? (
-            <>
-              <select
-                className="champ-select-native"
-                value={conditionId}
-                onChange={e => setConditionId(e.target.value)}
-              >
-                {facteurs.map(f => (
-                  <option key={f.id} value={f.id}>
-                    {f.label} — {labelFacteur(f)}
-                  </option>
+          <div className="outil-ligne">
+            <label htmlFor="be-poids">{t('Poids du patient')}</label>
+            <div className="fluido-poids-champ outil-champ--court">
+              <input
+                id="be-poids"
+                type="text"
+                inputMode="decimal"
+                value={poids}
+                onChange={e => setPoids(e.target.value.replace(',', '.'))}
+                placeholder={t('Poids')}
+              />
+              <div className="fluido-unites" role="radiogroup" aria-label={t('Unité de poids')}>
+                {['kg', 'lb'].map(u => (
+                  <button key={u} type="button" role="radio" aria-checked={unitePoids === u}
+                    className={unitePoids === u ? 'actif' : ''} onClick={() => changerUnitePoids(u)}>
+                    {u}
+                  </button>
                 ))}
-              </select>
-              <button type="button" className="res-lien" onClick={activerFacteurPerso}>
-                <i className="ti ti-math-function"></i>
-                {t('Utiliser un facteur personnalisé')}
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <i className="ti ti-math-function" style={{ fontSize: 18, color: 'var(--primary)' }}></i>
-                </div>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={facteurCustom}
-                  onChange={e => setFacteurCustom(e.target.value.replace(',', '.'))}
-                  placeholder="Ex : 1.8"
-                  autoFocus
-                />
-                <span className="unite-fixe">{t('× BEE')}</span>
               </div>
-              <button type="button" className="res-lien" onClick={retourAuTableau}>
-                <i className="ti ti-arrow-back-up"></i>
-                {t('Revenir aux facteurs du tableau')}
-              </button>
-            </>
+            </div>
+          </div>
+          {bee > 0 && (
+            <p className="outil-sous">{t('BEE : {n} kcal/jour', { n: bee })}</p>
           )}
         </div>
 
-        {/* ─── BEQ (niveau 2 accentué) ────────── */}
-        {bee > 0 && beqValeur && (
-          <div className="res-etape fort">
-            <span className="res-etape-cle">{t('BEQ, besoin quotidien estimé')}</span>
-            <span className="res-etape-valeur">
-              {beqValeur}
-              <span className="res-unite">{t('kcal/jour')}</span>
-            </span>
-            <span className="res-etape-trace">{traceFacteur}</span>
-          </div>
-        )}
-
-        {/* ─── DENSITÉ CALORIQUE ──────────────── */}
-        <div className="champ">
-          <label>{t('Densité calorique de l\'aliment (optionnel)')}</label>
-          <div className="champ-input">
-            <div className="champ-icone-wrapper">
-              <img src="/icone-energie.svg" alt="kcal" />
-            </div>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={kcalNourriture}
-              onChange={e => setKcalNourriture(e.target.value.replace(',', '.'))}
-              placeholder={uniteNourriture === 'kg' ? 'Ex: 3800' : 'Ex: 475'}
-            />
-            <div className="radio-groupe">
-              <button
-                className={`radio-btn ${uniteNourriture === 'kg' ? 'active' : ''}`}
-                onClick={() => { setUniteNourriture('kg'); setKcalNourriture('') }}
-              >kcal/kg</button>
-              <button
-                className={`radio-btn ${uniteNourriture === 'tasse' ? 'active' : ''}`}
-                onClick={() => { setUniteNourriture('tasse'); setKcalNourriture('') }}
-              >{t('kcal/tasse')}</button>
-            </div>
-          </div>
-        </div>
-
-        {/* ─── QUANTITÉ (niveau 1 : la réponse) ── */}
-        {portion && (
-          <div className="res-primaire">
-            <span className="res-primaire-cle">{t('Quantité à donner')}</span>
-            <p className="res-primaire-valeur">
-              {portionValeur}
-              <span className="res-unite">{portionUnite}</span>
-            </p>
-            <div className="res-primaire-sep"></div>
-            <div className="res-primaire-repas">
-              {REPAS.map(n => (
-                <button
-                  key={n}
-                  type="button"
-                  className={n === nbRepas ? 'actif' : ''}
-                  onClick={() => setNbRepas(n)}
+        {/* ─── CONDITION ──────────────────────── */}
+        <section className="outil-section" aria-labelledby="be-condition">
+          <h2 id="be-condition" className="fluido-section-entete">{t('Condition / stade de vie')}</h2>
+          <div className="fluido-carte outil-carte">
+            {!facteurPerso ? (
+              <>
+                <select
+                  className="outil-select"
+                  value={conditionId}
+                  onChange={e => setConditionId(e.target.value)}
+                  aria-labelledby="be-condition"
                 >
-                  {enAnglais ? `${n} ${n > 1 ? 'meals' : 'meal'}` : `${n} repas`}
+                  {facteurs.map(f => (
+                    <option key={f.id} value={f.id}>
+                      {f.label} ({labelFacteur(f)})
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="outil-ajout" onClick={activerFacteurPerso}>
+                  <i className="ti ti-math-function" aria-hidden="true"></i>
+                  {t('Utiliser un facteur personnalisé')}
                 </button>
-              ))}
-            </div>
-            {nbRepas > 1 && repasTexte && (
-              <p className="res-primaire-note">≈ {t('{q} par repas', { q: repasTexte })}</p>
+              </>
+            ) : (
+              <>
+                <div className="outil-ligne">
+                  <label htmlFor="be-facteur">{t('Facteur')}</label>
+                  <div className="fluido-poids-champ outil-champ--court">
+                    <input
+                      id="be-facteur"
+                      type="text"
+                      inputMode="decimal"
+                      value={facteurCustom}
+                      onChange={e => setFacteurCustom(e.target.value.replace(',', '.'))}
+                      placeholder="Ex : 1.8"
+                      autoFocus
+                    />
+                    <span className="outil-unite">{t('× BEE')}</span>
+                  </div>
+                </div>
+                <button type="button" className="outil-ajout" onClick={retourAuTableau}>
+                  <i className="ti ti-arrow-back-up" aria-hidden="true"></i>
+                  {t('Revenir aux facteurs du tableau')}
+                </button>
+              </>
             )}
           </div>
+        </section>
+
+        {/* ─── ALIMENT ────────────────────────── */}
+        <section className="outil-section" aria-labelledby="be-aliment">
+          <h2 id="be-aliment" className="fluido-section-entete">{t('Aliment (optionnel)')}</h2>
+          <div className="fluido-carte outil-carte">
+            <div className="outil-ligne">
+              <label htmlFor="be-kcal">{t('Densité calorique')}</label>
+              <div className="fluido-poids-champ">
+                <input
+                  id="be-kcal"
+                  type="text"
+                  inputMode="decimal"
+                  value={kcalNourriture}
+                  onChange={e => setKcalNourriture(e.target.value.replace(',', '.'))}
+                  placeholder={uniteNourriture === 'kg' ? 'Ex: 3800' : 'Ex: 475'}
+                />
+                <div className="fluido-unites" role="radiogroup" aria-label={t('Unité de la densité calorique')}>
+                  <button type="button" role="radio" aria-checked={uniteNourriture === 'kg'}
+                    className={uniteNourriture === 'kg' ? 'actif' : ''}
+                    onClick={() => { setUniteNourriture('kg'); setKcalNourriture('') }}>kcal/kg</button>
+                  <button type="button" role="radio" aria-checked={uniteNourriture === 'tasse'}
+                    className={uniteNourriture === 'tasse' ? 'actif' : ''}
+                    onClick={() => { setUniteNourriture('tasse'); setKcalNourriture('') }}>{t('/tasse')}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ─── RÉSULTAT ───────────────────────── */}
+        {beqValeur && (
+          <section className="outil-section" aria-labelledby="be-resultat">
+            <h2 id="be-resultat" className="fluido-section-entete">{t('Résultat')}</h2>
+            <div className="fluido-carte outil-resultat" ref={refResultat} aria-live="polite">
+              {portion ? (
+                <>
+                  <span className="fluido-etiquette">{t('Quantité à donner')}</span>
+                  <strong className="fluido-entretien-valeur">{portionValeur} <span>{portionUnite}</span></strong>
+                  <div className="outil-bloc">
+                    <div className="fluido-valeurs" role="radiogroup" aria-label={t('Nombre de repas')}>
+                      {REPAS.map(n => (
+                        <button
+                          key={n}
+                          type="button"
+                          role="radio"
+                          aria-checked={n === nbRepas}
+                          className={`fluido-valeur-btn ${n === nbRepas ? 'actif' : ''}`}
+                          onClick={() => setNbRepas(n)}
+                        >
+                          {enAnglais ? `${n} ${n > 1 ? 'meals' : 'meal'}` : `${n} repas`}
+                        </button>
+                      ))}
+                    </div>
+                    {nbRepas > 1 && repasTexte && (
+                      <p className="outil-note">≈ {t('{q} par repas', { q: repasTexte })}</p>
+                    )}
+                  </div>
+                  <div className="outil-detail">
+                    <span>{t('BEQ, besoin quotidien estimé')}</span>
+                    <b>{beqValeur} {t('kcal/jour')}</b>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className="fluido-etiquette">{t('BEQ, besoin quotidien estimé')}</span>
+                  <strong className="fluido-entretien-valeur">{beqValeur} <span>{t('kcal/jour')}</span></strong>
+                </>
+              )}
+              <div className="outil-detail">
+                <span>{t('BEE, besoin énergétique d\'entretien')}</span>
+                <b>{bee} {t('kcal/jour')}</b>
+              </div>
+
+              {/* La formule linéaire n'est fiable qu'entre 2 et 45 kg environ :
+                  hors de cette plage, on montre aussi le résultat de la formule
+                  exponentielle, sans remplacer le calcul. */}
+              {horsPlagePoids && (
+                <p className="outil-note" role="note">
+                  <i className="ti ti-alert-triangle" aria-hidden="true"></i>{' '}
+                  {t('Sous 2 kg ou au-dessus de 45 kg, la formule linéaire perd en précision.')}
+                  {' '}{enAnglais ? 'With 70 × weight' : 'Avec 70 × poids'}<sup>{enAnglais ? '0.75' : '0,75'}</sup>{t(', le BEE serait d\'environ {n} kcal/jour.', { n: Math.round(70 * Math.pow(poidsKg, 0.75)) })}
+                </p>
+              )}
+            </div>
+
+            {/* Démarche de calcul, repliée */}
+            <div className="demarche-card">
+              <button type="button" className="demarche-header" onClick={() => setDemarcheOuverte(o => !o)} aria-expanded={demarcheOuverte}>
+                <h2>{t('Démarche de calcul')}</h2>
+                <i className={`ti ${demarcheOuverte ? 'ti-chevron-up' : 'ti-chevron-down'}`} aria-hidden="true"></i>
+              </button>
+              {demarcheOuverte && (
+                <div className="demarche-contenu">
+                  {[
+                    unitePoids === 'lb' && [t('Poids en kg'), `${decimal(parseFloat(poids))} lb ÷ 2,205 = ${decimal(arrondir(poidsKg, 2))} kg`],
+                    [t('BEE, besoin énergétique d\'entretien'), `(30 × ${decimal(arrondir(poidsKg, 2))} kg) + 70 = ${bee} ${t('kcal/jour')}`],
+                    [t('BEQ, besoin quotidien estimé'), `${traceFacteur} = ${beqValeur} ${t('kcal/jour')}`],
+                    portion && [t('Quantité à donner'), uniteNourriture === 'kg'
+                      ? `${beqValeur} ${t('kcal/jour')} ÷ ${decimal(parseFloat(kcalNourriture))} kcal/kg × 1000 = ${portionValeur} ${portionUnite}`
+                      : `${beqValeur} ${t('kcal/jour')} ÷ ${decimal(parseFloat(kcalNourriture))} ${t('kcal/tasse')} = ${portionValeur} ${portionUnite}`],
+                    portion && nbRepas > 1 && [t('Par repas'), `${portionValeur} ÷ ${nbRepas} = ${repasTexte}`],
+                  ].filter(Boolean).map(([titre, calcul], i) => (
+                    <div key={titre} className="demarche-etape">
+                      <span className="demarche-num">{i + 1}</span>
+                      <div>
+                        <p className="demarche-titre">{titre}</p>
+                        <p className="demarche-calcul">{calcul}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
         )}
 
         {/* ─── AVERTISSEMENT ──────────────────── */}
@@ -357,12 +391,9 @@ export default function BesoinEnergetique() {
           {t('Ces valeurs sont des estimations théoriques. Ajuster selon l\'évolution du poids corporel et de la condition corporelle (BCS).')}
         </div>
 
-        {barre && <div className="res-barre-espace"></div>}
-
       </div>
 
-      
-
+      <BarreResultat cible={refResultat} etiquette={barre?.cle} valeur={beqValeur ? barre?.valeur : null} />
     </div>
   )
 }

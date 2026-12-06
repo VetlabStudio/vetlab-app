@@ -1,6 +1,7 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { t, decimal } from '../lib/i18n'
+import BarreResultat from '../components/BarreResultat'
 
 /* Dilution : C1 × V1 = C2 × V2.
    Une concentration se donne en mg/mL ou en % (1 % = 10 mg/mL, soit
@@ -34,7 +35,7 @@ const lireEntete = () => document.querySelector('.header')
 
 function ChoixUnite({ valeur, onChange, etiquette }) {
   return (
-    <div className="dil-unites" role="radiogroup" aria-label={etiquette}>
+    <div className="fluido-unites" role="radiogroup" aria-label={etiquette}>
       {UNITES.map(u => (
         <button
           key={u}
@@ -51,14 +52,14 @@ function ChoixUnite({ valeur, onChange, etiquette }) {
   )
 }
 
-function Champ({ id, code, label, valeur, onChange, placeholder, unite }) {
+function Champ({ id, code, label, valeur, onChange, placeholder, unite, court }) {
   return (
-    <div className="dil-champ">
+    <div className="outil-ligne">
       <label htmlFor={id} className="dil-etiquette">
         <span className="dil-code">{code}</span>
         {label}
       </label>
-      <div className="dil-saisie">
+      <div className={`fluido-poids-champ ${court ? 'outil-champ--court' : ''}`}>
         <input
           id={id}
           type="text"
@@ -82,6 +83,7 @@ export default function Dilution() {
   const [c2, setC2] = useState('')
   const [v2, setV2] = useState('')
   const entete = useSyncExternalStore(sansAbonnement, lireEntete, () => null)
+  const refResultat = useRef(null)
 
   const C1 = enMgMl(lireNombre(c1), uniteC1)
   const C2 = enMgMl(lireNombre(c2), uniteC2)
@@ -151,75 +153,85 @@ export default function Dilution() {
       unite={<ChoixUnite valeur={uniteC2} onChange={setUniteC2} etiquette={t('Unité de la concentration finale')} />}
     />
   )
-  const champV1 = <Champ id="dil-v1" code="V1" label={t('Volume initial')} valeur={v1} onChange={setV1} placeholder={t('Ex: 5')} unite={<span className="dil-unite-fixe">mL</span>} />
-  const champV2 = <Champ id="dil-v2" code="V2" label={t('Volume final')} valeur={v2} onChange={setV2} placeholder={t('Ex: 50')} unite={<span className="dil-unite-fixe">mL</span>} />
+  const champV1 = <Champ id="dil-v1" code="V1" label={t('Volume initial')} valeur={v1} onChange={setV1} placeholder={t('Ex: 5')} court unite={<span className="outil-unite">mL</span>} />
+  const champV2 = <Champ id="dil-v2" code="V2" label={t('Volume final')} valeur={v2} onChange={setV2} placeholder={t('Ex: 50')} court unite={<span className="outil-unite">mL</span>} />
 
   return (
-    <div className="page-calculateurs dil-page">
+    <div className="page-calculateurs outil-page dil-page">
+      <div className="outil">
 
-      {entete && createPortal(
-        <button type="button" className="fluido-reset" onClick={reinitialiser} disabled={!aDesDonnees} aria-label={t('Réinitialiser le calcul')}>
-          <i className="ti ti-refresh" aria-hidden="true"></i>
-          {t('Réinitialiser')}
-        </button>,
-        entete,
-      )}
+        {entete && createPortal(
+          <button type="button" className="fluido-reset" onClick={reinitialiser} disabled={!aDesDonnees} aria-label={t('Réinitialiser le calcul')}>
+            <i className="ti ti-refresh" aria-hidden="true"></i>
+            {t('Réinitialiser')}
+          </button>,
+          entete,
+        )}
 
-      {/* ─── JE CHERCHE ─── */}
-      <section className="dil-section">
-        <h2 id="dil-cherche" className="dil-section-titre">{t('Je cherche')}</h2>
-        <div className="dil-modes" role="radiogroup" aria-labelledby="dil-cherche">
-          {MODES.map(m => (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              aria-checked={mode === m.id}
-              className={mode === m.id ? 'actif' : ''}
-              onClick={() => setMode(m.id)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-        <div className="dil-formule">
-          <span>{modeActif.formule}</span>
-          <i className="ti ti-math-function" aria-hidden="true"></i>
-        </div>
-      </section>
-
-      {/* ─── DONNÉES ─── */}
-      <section className="dil-section">
-        <h2 className="dil-section-titre">{t('Données')}</h2>
-        {champC1}
-        {mode === 'concentration' && <>{champV1}{champV2}</>}
-        {mode === 'diluant' && <>{champV1}{champC2}</>}
-        {mode === 'volume' && <>{champC2}{champV2}</>}
-      </section>
-
-      {/* ─── RÉSULTAT ─── */}
-      {erreur && <p className="dil-erreur"><i className="ti ti-alert-triangle" aria-hidden="true"></i>{erreur}</p>}
-      {resultat && (
-        <div className="dil-resultat" aria-live="polite">
-          <div className="dil-resultat-entete">
-            <span className="dil-resultat-titre">{resultat.titre}</span>
-            {resultat.choixUnite && <ChoixUnite valeur={uniteC2} onChange={setUniteC2} etiquette={t('Unité du résultat')} />}
+        {/* ─── JE CHERCHE ─── */}
+        <section className="outil-section" aria-labelledby="dil-cherche">
+          <h2 id="dil-cherche" className="fluido-section-entete">{t('Je cherche')}</h2>
+          <div className="dil-modes" role="radiogroup" aria-labelledby="dil-cherche">
+            {MODES.map(m => (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={mode === m.id}
+                className={mode === m.id ? 'actif' : ''}
+                onClick={() => setMode(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
-          <strong className="dil-resultat-valeur">{resultat.valeur} <span>{resultat.unite}</span></strong>
-          <span className="dil-resultat-calcul">{resultat.calcul}</span>
-          {resultat.lignes.map(([nom, valeur]) => (
-            <div key={nom} className="dil-resultat-ligne">
-              <span>{nom}</span>
-              <strong>{valeur}</strong>
-            </div>
-          ))}
-        </div>
-      )}
+          <div className="dil-formule">
+            <span>{modeActif.formule}</span>
+            <i className="ti ti-math-function" aria-hidden="true"></i>
+          </div>
+        </section>
 
-      <div className="calc-avertissement fluido-avertissement">
-        <i className="ti ti-info-circle" aria-hidden="true"></i>
-        <span>{t('Valide toujours tes calculs avec le vétérinaire responsable avant de préparer une solution.')}</span>
+        {/* ─── DONNÉES ─── */}
+        <section className="outil-section" aria-labelledby="dil-donnees">
+          <h2 id="dil-donnees" className="fluido-section-entete">{t('Données')}</h2>
+          <div className="fluido-carte outil-carte">
+            {champC1}
+            {mode === 'concentration' && <>{champV1}{champV2}</>}
+            {mode === 'diluant' && <>{champV1}{champC2}</>}
+            {mode === 'volume' && <>{champC2}{champV2}</>}
+          </div>
+        </section>
+
+        {erreur && <p className="outil-alerte"><i className="ti ti-alert-triangle" aria-hidden="true"></i>{erreur}</p>}
+
+        {/* ─── RÉSULTAT ─── */}
+        {resultat && (
+          <section className="outil-section" aria-labelledby="dil-resultat">
+            <h2 id="dil-resultat" className="fluido-section-entete">{t('Résultat')}</h2>
+            <div className="fluido-carte outil-resultat" ref={refResultat} aria-live="polite">
+              <div className="outil-resultat-entete">
+                <span className="fluido-etiquette">{resultat.titre}</span>
+                {resultat.choixUnite && <ChoixUnite valeur={uniteC2} onChange={setUniteC2} etiquette={t('Unité du résultat')} />}
+              </div>
+              <strong className="fluido-entretien-valeur">{resultat.valeur} <span>{resultat.unite}</span></strong>
+              <p className="outil-note">{resultat.calcul}</p>
+              {resultat.lignes.map(([nom, valeur]) => (
+                <div key={nom} className="outil-detail">
+                  <span>{nom}</span>
+                  <b>{valeur}</b>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div className="calc-avertissement">
+          <i className="ti ti-info-circle" aria-hidden="true"></i>
+          <span>{t('Valide toujours tes calculs avec le vétérinaire responsable avant de préparer une solution.')}</span>
+        </div>
       </div>
+
+      <BarreResultat cible={refResultat} etiquette={resultat?.titre} valeur={resultat ? `${resultat.valeur} ${resultat.unite}` : null} />
     </div>
   )
 }

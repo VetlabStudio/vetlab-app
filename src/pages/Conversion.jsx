@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { t } from '../lib/i18n'
+import { t, decimal } from '../lib/i18n'
 
 function arrondir(val, decimales = 4) {
   if (!val || isNaN(val)) return ''
@@ -54,6 +54,50 @@ function convertir(valeur, uniteSource, uniteCible, unites) {
   return arrondir((val * source.facteur) / cible.facteur)
 }
 
+// Conversion d'une unité à l'autre, dans une carte : valeur, de, vers, résultat.
+function CarteConversion({ id, titre, valeur, onValeur, de, onDe, vers, onVers, unites, placeholder }) {
+  const resultat = convertir(valeur, de, vers, unites)
+  const uniteVers = unites.find(u => u.id === vers)
+  return (
+    <section className="outil-section" aria-labelledby={`${id}-titre`}>
+      <h2 id={`${id}-titre`} className="fluido-section-entete">{titre}</h2>
+      <div className="fluido-carte outil-carte">
+        <div className="outil-ligne">
+          <label htmlFor={`${id}-valeur`}>{t('Valeur')}</label>
+          <div className="fluido-poids-champ outil-champ--court">
+            <input
+              id={`${id}-valeur`}
+              type="text"
+              inputMode="decimal"
+              value={valeur}
+              onChange={e => onValeur(e.target.value.replace(',', '.'))}
+              placeholder={placeholder}
+            />
+          </div>
+        </div>
+        <div className="outil-ligne">
+          <label htmlFor={`${id}-de`}>{t('De')}</label>
+          <select id={`${id}-de`} className="outil-select" value={de} onChange={e => onDe(e.target.value)}>
+            {unites.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
+          </select>
+        </div>
+        <div className="outil-ligne">
+          <label htmlFor={`${id}-vers`}>{t('Vers')}</label>
+          <select id={`${id}-vers`} className="outil-select" value={vers} onChange={e => onVers(e.target.value)}>
+            {unites.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
+          </select>
+        </div>
+        {resultat !== '' && (
+          <div className="outil-detail" aria-live="polite">
+            <span>{t('Résultat')}</span>
+            <b>{decimal(resultat)} {uniteVers.label}</b>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
 export default function Conversion() {
   const [mode, setMode] = useState('poids')
 
@@ -99,31 +143,49 @@ export default function Conversion() {
   const [uniteVol1, setUniteVol1] = useState('ml')
   const [uniteVol2, setUniteVol2] = useState('oz')
 
-  const volume2 = useMemo(() =>
-    convertir(volume1, uniteVol1, uniteVol2, UNITES_VOLUME)
-  , [volume1, uniteVol1, uniteVol2])
 
   // ─── MASSE ──────────────────────────────────────
   const [masse1, setMasse1] = useState('')
   const [uniteMasse1, setUniteMasse1] = useState('mg')
   const [uniteMasse2, setUniteMasse2] = useState('mcg')
 
-  const masse2 = useMemo(() =>
-    convertir(masse1, uniteMasse1, uniteMasse2, UNITES_MASSE)
-  , [masse1, uniteMasse1, uniteMasse2])
 
   // ─── MESURES ────────────────────────────────────
   const [mesure1, setMesure1] = useState('')
   const [uniteMesure1, setUniteMesure1] = useState('cm')
   const [uniteMesure2, setUniteMesure2] = useState('pouce')
 
-  const mesure2 = useMemo(() =>
-    convertir(mesure1, uniteMesure1, uniteMesure2, UNITES_MESURE)
-  , [mesure1, uniteMesure1, uniteMesure2])
+
+  // Champ de poids ou de température, avec ses deux unités.
+  function champAvecUnites(id, label, valeur, onValeur, unites, unite, onUnite, placeholder) {
+    return (
+      <div className="outil-ligne">
+        <label htmlFor={id}>{label}</label>
+        <div className="fluido-poids-champ outil-champ--court">
+          <input
+            id={id}
+            type="text"
+            inputMode="decimal"
+            value={valeur}
+            onChange={e => onValeur(e.target.value.replace(',', '.'))}
+            placeholder={placeholder}
+          />
+          <div className="fluido-unites" role="radiogroup" aria-label={t('Unité')}>
+            {unites.map(([id, texte]) => (
+              <button key={id} type="button" role="radio" aria-checked={unite === id}
+                className={unite === id ? 'actif' : ''} onClick={() => onUnite(id)}>
+                {texte}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="page-calculateurs">
-      <div className="calc-form">
+    <div className="page-calculateurs outil-page">
+      <div className="outil">
 
         {/* ─── SÉLECTEUR DE TYPE ──────────────── */}
         <div className="conversion-modes">
@@ -142,115 +204,53 @@ export default function Conversion() {
         {/* ─── POIDS ──────────────────────────── */}
         {mode === 'poids' && (
           <>
-            <div className="champ">
-              <label>{t('Poids de l\'animal et surface corporelle')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <img src="/icone-poids.svg" alt="poids" />
-                </div>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={poids}
-                  onChange={e => setPoids(e.target.value.replace(',', '.'))}
-                  placeholder="Ex: 10"
-                />
-                <div className="radio-groupe">
-                  <button className={`radio-btn ${unitePoids === 'kg' ? 'active' : ''}`} onClick={() => setUnitePoids('kg')}>kg</button>
-                  <button className={`radio-btn ${unitePoids === 'lb' ? 'active' : ''}`} onClick={() => setUnitePoids('lb')}>lb</button>
-                </div>
+            <section className="outil-section" aria-labelledby="conv-poids-titre">
+              <h2 id="conv-poids-titre" className="fluido-section-entete">{t('Poids et surface corporelle')}</h2>
+              <div className="fluido-carte outil-carte">
+                {champAvecUnites('conv-poids', t('Poids de l\'animal'), poids, setPoids, [['kg', 'kg'], ['lb', 'lb']], unitePoids, setUnitePoids, 'Ex: 10')}
               </div>
-            </div>
+            </section>
 
             {poidsKg > 0 && (
-              <div className="resultat-card">
-                <div className="resultat-ligne">
-                  <span>{unitePoids === 'lb' ? 'Kilogrammes' : 'Livres'}</span>
-                  <strong>{unitePoids === 'lb' ? `${poidsKg} kg` : `${poidsLb} lb`}</strong>
+              <div className="fluido-carte outil-resultat" aria-live="polite">
+                <span className="fluido-etiquette">{unitePoids === 'lb' ? t('En kilogrammes') : t('En livres')}</span>
+                <strong className="fluido-entretien-valeur">
+                  {decimal(unitePoids === 'lb' ? poidsKg : poidsLb)} <span>{unitePoids === 'lb' ? 'kg' : 'lb'}</span>
+                </strong>
+                <div className="outil-detail">
+                  <span className="conversion-espece"><img src="/icone-chien.svg" alt="" />{t('Surface corporelle, chien')}</span>
+                  <b>{decimal(bsaChien)} m²</b>
                 </div>
-                <div className="resultat-ligne" style={{ borderBottom: 'none', paddingBottom: 0 }}>
-                  <span>{t('Surface corporelle')}</span>
-                  <span></span>
-                </div>
-                <div className="resultat-ligne">
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <img src="/icone-chien.svg" alt="chien" style={{ width: 24, height: 24 }} />
-                    {t('Chien')}
-                  </span>
-                  <strong>{bsaChien} m²</strong>
-                </div>
-                <div className="resultat-ligne" style={{ borderBottom: 'none', paddingBottom: 0 }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <img src="/icone-chat.svg" alt="chat" style={{ width: 24, height: 24 }} />
-                    {t('Chat')}
-                  </span>
-                  <strong>{bsaChat} m²</strong>
+                <div className="outil-detail">
+                  <span className="conversion-espece"><img src="/icone-chat.svg" alt="" />{t('Surface corporelle, chat')}</span>
+                  <b>{decimal(bsaChat)} m²</b>
                 </div>
               </div>
             )}
 
-            <div className="conversion-deux-colonnes">
-              <div className="champ">
-                <label>{t('Conversion de masse')}</label>
-                <div className="champ-input">
-                  <div className="champ-icone-wrapper">
-                    <img src="/icone-dosage.svg" alt="masse" />
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={masse1}
-                    onChange={e => setMasse1(e.target.value.replace(',', '.'))}
-                    placeholder="Ex: 500"
-                  />
-                </div>
-                <select className="conversion-select" value={uniteMasse1} onChange={e => setUniteMasse1(e.target.value)}>
-                  {UNITES_MASSE.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
-                </select>
-              </div>
-              <div className="champ">
-                <label>{t('Vers')}</label>
-                <div className="champ-input">
-                  <span style={{ flex: 1, padding: '8px 8px', fontWeight: 700, color: masse2 ? 'var(--primary)' : 'var(--text-hint)' }}>
-                    {masse2 || '—'}
-                  </span>
-                </div>
-                <select className="conversion-select" value={uniteMasse2} onChange={e => setUniteMasse2(e.target.value)}>
-                  {UNITES_MASSE.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
-                </select>
-              </div>
-            </div>
+            <CarteConversion
+              id="conv-masse" titre={t('Conversion de masse')} unites={UNITES_MASSE} placeholder="Ex: 500"
+              valeur={masse1} onValeur={setMasse1} de={uniteMasse1} onDe={setUniteMasse1} vers={uniteMasse2} onVers={setUniteMasse2}
+            />
           </>
         )}
 
         {/* ─── TEMPÉRATURE ────────────────────── */}
         {mode === 'temperature' && (
           <>
-            <div className="champ">
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <img src="/icone-thermo.svg" alt={t('température')} />
-                </div>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={temp}
-                  onChange={e => setTemp(e.target.value.replace(',', '.'))}
-                  placeholder={uniteTemp === 'C' ? 'Ex: 38.5' : 'Ex: 101.3'}
-                />
-                <div className="radio-groupe">
-                  <button className={`radio-btn ${uniteTemp === 'C' ? 'active' : ''}`} onClick={() => setUniteTemp('C')}>°C</button>
-                  <button className={`radio-btn ${uniteTemp === 'F' ? 'active' : ''}`} onClick={() => setUniteTemp('F')}>°F</button>
-                </div>
+            <section className="outil-section" aria-labelledby="conv-temp-titre">
+              <h2 id="conv-temp-titre" className="fluido-section-entete">{t('Température')}</h2>
+              <div className="fluido-carte outil-carte">
+                {champAvecUnites('conv-temp', t('Température'), temp, setTemp, [['C', '°C'], ['F', '°F']], uniteTemp, setUniteTemp, uniteTemp === 'C' ? 'Ex: 38.5' : 'Ex: 101.3')}
               </div>
-            </div>
+            </section>
 
             {tempConvertie !== '' && (
-              <div className="resultat-card">
-                <div className="resultat-ligne" style={{ borderBottom: 'none', paddingBottom: 0 }}>
-                  <span>{uniteTemp === 'C' ? 'Fahrenheit' : 'Celsius'}</span>
-                  <strong>{tempConvertie} {uniteTemp === 'C' ? '°F' : '°C'}</strong>
-                </div>
+              <div className="fluido-carte outil-resultat" aria-live="polite">
+                <span className="fluido-etiquette">{uniteTemp === 'C' ? t('En Fahrenheit') : t('En Celsius')}</span>
+                <strong className="fluido-entretien-valeur">
+                  {decimal(tempConvertie)} <span>{uniteTemp === 'C' ? '°F' : '°C'}</span>
+                </strong>
               </div>
             )}
           </>
@@ -258,73 +258,18 @@ export default function Conversion() {
 
         {/* ─── VOLUME ─────────────────────────── */}
         {mode === 'volume' && (
-          <div className="conversion-deux-colonnes">
-            <div className="champ">
-              <label>{t('De')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <img src="/icone-fluido.svg" alt="volume" />
-                </div>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={volume1}
-                  onChange={e => setVolume1(e.target.value.replace(',', '.'))}
-                  placeholder="Ex: 100"
-                />
-              </div>
-              <select className="conversion-select" value={uniteVol1} onChange={e => setUniteVol1(e.target.value)}>
-                {UNITES_VOLUME.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
-              </select>
-            </div>
-            <div className="champ">
-              <label>{t('Vers')}</label>
-              <div className="champ-input">
-                <span style={{ flex: 1, padding: '8px 8px', fontWeight: 700, color: volume2 ? 'var(--primary)' : 'var(--text-hint)' }}>
-                  {volume2 || '—'}
-                </span>
-              </div>
-              <select className="conversion-select" value={uniteVol2} onChange={e => setUniteVol2(e.target.value)}>
-                {UNITES_VOLUME.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
-              </select>
-            </div>
-          </div>
+          <CarteConversion
+            id="conv-volume" titre={t('Conversion de volume')} unites={UNITES_VOLUME} placeholder="Ex: 100"
+            valeur={volume1} onValeur={setVolume1} de={uniteVol1} onDe={setUniteVol1} vers={uniteVol2} onVers={setUniteVol2}
+          />
         )}
-
 
         {/* ─── MESURES ────────────────────────── */}
         {mode === 'mesure' && (
-          <div className="conversion-deux-colonnes">
-            <div className="champ">
-              <label>{t('De')}</label>
-              <div className="champ-input">
-                <div className="champ-icone-wrapper">
-                  <img src="/icone-regle.svg" alt="mesure" />
-                </div>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={mesure1}
-                  onChange={e => setMesure1(e.target.value.replace(',', '.'))}
-                  placeholder="Ex: 30"
-                />
-              </div>
-              <select className="conversion-select" value={uniteMesure1} onChange={e => setUniteMesure1(e.target.value)}>
-                {UNITES_MESURE.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
-              </select>
-            </div>
-            <div className="champ">
-              <label>{t('Vers')}</label>
-              <div className="champ-input">
-                <span style={{ flex: 1, padding: '8px 8px', fontWeight: 700, color: mesure2 ? 'var(--primary)' : 'var(--text-hint)' }}>
-                  {mesure2 || '—'}
-                </span>
-              </div>
-              <select className="conversion-select" value={uniteMesure2} onChange={e => setUniteMesure2(e.target.value)}>
-                {UNITES_MESURE.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
-              </select>
-            </div>
-          </div>
+          <CarteConversion
+            id="conv-mesure" titre={t('Conversion de mesures')} unites={UNITES_MESURE} placeholder="Ex: 30"
+            valeur={mesure1} onValeur={setMesure1} de={uniteMesure1} onDe={setUniteMesure1} vers={uniteMesure2} onVers={setUniteMesure2}
+          />
         )}
 
       </div>

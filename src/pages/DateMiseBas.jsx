@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { t, locale } from '../lib/i18n'
 import TiroirEspeces from '../components/TiroirEspeces'
+import BarreResultat from '../components/BarreResultat'
 
 const ESPECES = [
   { id: 'chien',   label: t('Chien'),   icone: '/icone-chien.svg' },
@@ -91,10 +92,16 @@ function formaterDate(date) {
   })
 }
 
+// Date courte pour la barre du bas : « 12 décembre 2026 ».
+function formaterDateCourte(date) {
+  return date.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })
+}
+
 export default function DateMiseBas() {
   const [espece, setEspece] = useState('chien')
   const [dateAccouplement, setDateAccouplement] = useState('')
   const [popupEspece, setPopupEspece] = useState(false)
+  const refResultat = useRef(null)
 
   const info = INFO_GESTATION[espece]
   const especeChoisie = ESPECES.find(e => e.id === espece)
@@ -117,87 +124,70 @@ export default function DateMiseBas() {
   }, [dateAccouplement, info, dateValide])
 
   return (
-    <div className="page-calculateurs">
-      <div className="calc-form">
+    <div className="page-calculateurs outil-page">
+      <div className="outil">
 
-        {/* ─── ESPÈCE ─────────────────────────── */}
-        <div className="form-groupe">
-          <label className="form-label">{t('Espèce')}</label>
-          <div className="espece-choisir">
-            <span className="espece-choisie-texte" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <img src={especeChoisie.icone} alt="" className="espece-icone-popup" style={{ width: 24, height: 24 }} />
-              {especeChoisie.label}
-            </span>
-            <button type="button" className="btn-choisir-espece" onClick={() => setPopupEspece(true)}>
-              {t('Choisir')}
+        {/* ─── PATIENT ────────────────────────── */}
+        <div className="fluido-carte outil-carte">
+          <div className="outil-ligne">
+            <span className="outil-etiquette">{t('Espèce')}</span>
+            <button type="button" className="outil-choix" onClick={() => setPopupEspece(true)}>
+              <img src={especeChoisie.icone} alt="" />
+              <span>{especeChoisie.label}</span>
+              <i className="ti ti-chevron-down" aria-hidden="true"></i>
             </button>
           </div>
-          <p className="range-hint">
+          <p className="outil-sous">
             {t('Durée de gestation :')} <strong>{t('{min}–{max} jours', { min: info.dureeMin, max: info.dureeMax })}</strong>{t(', en moyenne')} <strong>{t('{n} jours', { n: info.dureeMoyenne })}</strong>
           </p>
-        </div>
 
-        {/* ─── DATE ACCOUPLEMENT ───────────────── */}
-        <div className="champ">
-          <label>{t('Date de l\'accouplement')}</label>
-          <div className="champ-input">
-            <div className="champ-icone-wrapper">
-              <img src="/icone-calendrier.svg" alt={t('calendrier')} />
+          <div className="outil-sep"></div>
+
+          <div className="outil-ligne">
+            <label htmlFor="mb-date">{t('Date de l\'accouplement')}</label>
+            <div className="fluido-poids-champ outil-champ--date">
+              <input
+                id="mb-date"
+                type="date"
+                value={dateAccouplement}
+                onChange={e => setDateAccouplement(e.target.value)}
+              />
             </div>
-            <input
-              type="date"
-              value={dateAccouplement}
-              onChange={e => setDateAccouplement(e.target.value)}
-              style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', fontFamily: 'var(--font)', fontSize: '1rem', color: 'var(--text-primary)', padding: '8px 0' }}
-            />
           </div>
           {dateAccouplement && !dateValide && (
-            <p className="range-hint" style={{ color: 'var(--accent-red)', fontWeight: 600 }}>{t('Date invalide — vérifiez l\'année saisie.')}</p>
+            <p className="outil-alerte">
+              <i className="ti ti-alert-circle" aria-hidden="true"></i>
+              {t('Date invalide — vérifiez l\'année saisie.')}
+            </p>
           )}
         </div>
 
-        {/* ─── RÉSULTATS ───────────────────────── */}
+        {/* ─── RÉSULTAT ───────────────────────── */}
         {dates && (
-          <div className="resultat-card">
-            <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <div className="champ-icone-wrapper">
-                <img src="/icone-calendrier.svg" alt="dates" />
+          <section className="outil-section" aria-labelledby="mb-resultat">
+            <h2 id="mb-resultat" className="fluido-section-entete">{t('Dates estimées de mise bas')}</h2>
+            <div className="fluido-carte outil-resultat" ref={refResultat} aria-live="polite">
+              <span className="fluido-etiquette">{t('Date moyenne ({n} jours)', { n: info.dureeMoyenne })}</span>
+              <strong className="fluido-entretien-valeur outil-valeur--texte">{formaterDate(dates.moyenne)}</strong>
+              <div className="outil-detail">
+                <span className="mb-point"><i style={{ background: '#4caf50' }}></i>{t('Date précoce ({n} jours)', { n: info.dureeMin })}</span>
+                <b>{formaterDateCourte(dates.tot)}</b>
               </div>
-              {t('Dates estimées de mise bas')}
-            </h2>
-
-            <div className="resultat-ligne">
-              <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#4caf50', flexShrink: 0, display: 'inline-block' }} />
-                {t('Date précoce ({n} jours)', { n: info.dureeMin })}
-              </span>
-              <strong style={{ fontSize: 13 }}>{formaterDate(dates.tot)}</strong>
+              <div className="outil-detail">
+                <span className="mb-point"><i style={{ background: '#e57373' }}></i>{t('Date tardive ({n} jours)', { n: info.dureeMax })}</span>
+                <b>{formaterDateCourte(dates.tard)}</b>
+              </div>
             </div>
-            <div className="resultat-ligne" style={{ background: 'rgba(37,77,86,0.06)', borderRadius: 8, padding: '10px 12px', margin: '4px 0' }}>
-              <span style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <img src="/icone-duree.svg" alt={t('durée')} style={{ width: 18, height: 18 }} />
-                {t('Date moyenne ({n} jours)', { n: info.dureeMoyenne })}
-              </span>
-              <strong style={{ color: 'var(--primary)' }}>{formaterDate(dates.moyenne)}</strong>
-            </div>
-            <div className="resultat-ligne" style={{ borderBottom: 'none', paddingBottom: 0 }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#e57373', flexShrink: 0, display: 'inline-block' }} />
-                {t('Date tardive ({n} jours)', { n: info.dureeMax })}
-              </span>
-              <strong style={{ fontSize: 13 }}>{formaterDate(dates.tard)}</strong>
-            </div>
-          </div>
+          </section>
         )}
 
         {/* ─── CYCLE / ŒSTRUS ───────────────────── */}
-        <div className="mise-bas-section">
-          <h3 className="mise-bas-titre">{t('Cycle et œstrus')} - {especeChoisie.label}</h3>
-          <p className="mise-bas-note">
-            <i className="ti ti-info-circle"></i>
-            {info.cycle}
-          </p>
-        </div>
+        <section className="outil-section" aria-labelledby="mb-cycle">
+          <h2 id="mb-cycle" className="fluido-section-entete">{t('Cycle et œstrus')} - {especeChoisie.label}</h2>
+          <div className="fluido-carte outil-carte">
+            <p className="outil-texte">{info.cycle}</p>
+          </div>
+        </section>
 
         {/* ─── AVERTISSEMENT ──────────────────── */}
         <div className="calc-avertissement">
@@ -206,6 +196,12 @@ export default function DateMiseBas() {
         </div>
 
       </div>
+
+      <BarreResultat
+        cible={refResultat}
+        etiquette={t('Date moyenne de mise bas')}
+        valeur={dates ? formaterDateCourte(dates.moyenne) : null}
+      />
 
       {popupEspece && (
         <TiroirEspeces

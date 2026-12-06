@@ -39,17 +39,13 @@ export default function TapTempo() {
   }
 
   return (
-    <div className="page-calculateurs">
-      <div className="calc-form">
+    <div className="page-calculateurs outil-page">
+      <div className="outil">
 
-        <div className="calc-avertissement">
-          <i className="ti ti-info-circle"></i>
-          {t('Appuyez sur Tap au rythme des battements pour obtenir une estimation du nombre de battements par minute.')}
-        </div>
-
-        <div className="tempo-resultat">
-          <span className="tempo-bpm">{bpm ?? '—'}</span>
-          <span className="tempo-bpm-label">{t('battements / min')}</span>
+        <div className="fluido-carte outil-resultat tempo-carte" aria-live="polite">
+          <span className="fluido-etiquette">{t('Fréquence estimée')}</span>
+          <strong className="fluido-entretien-valeur tempo-valeur">{bpm ?? '—'} <span>{t('battements / min')}</span></strong>
+          <p className="outil-note">{nbTaps > 0 ? `${nbTaps} tap${nbTaps > 1 ? 's' : ''}` : t('En attente du premier tap')}</p>
         </div>
 
         <button className="tempo-btn" onClick={tap}>
@@ -57,11 +53,14 @@ export default function TapTempo() {
           <span>Tap</span>
         </button>
 
-        <p className="tempo-compteur">{nbTaps > 0 ? `${nbTaps} tap${nbTaps > 1 ? 's' : ''}` : t('En attente du premier tap')}</p>
-
-        <button className="labo-btn-secondary" style={{ width: '100%' }} onClick={reinitialiser}>
-          <i className="ti ti-refresh"></i> {t('Réinitialiser')}
+        <button type="button" className="outil-ajout tempo-reset" onClick={reinitialiser} disabled={nbTaps === 0}>
+          <i className="ti ti-refresh" aria-hidden="true"></i>{t('Réinitialiser')}
         </button>
+
+        <div className="calc-avertissement">
+          <i className="ti ti-info-circle"></i>
+          {t('Appuyez sur Tap au rythme des battements pour obtenir une estimation du nombre de battements par minute.')}
+        </div>
 
       </div>
     </div>
