@@ -59,12 +59,7 @@ function ClocheMiniAccueil() {
     <button
       aria-label={total > 0 ? tn(total, 'Notifications, {n} non lue', 'Notifications, {n} non lues') : t('Notifications')}
       onClick={() => navigate('/notifications')}
-      style={{
-        background: 'var(--primary)', border: 'none', cursor: 'pointer',
-        width: 40, height: 40, borderRadius: '50%',
-        color: '#fff', fontSize: 20, position: 'relative',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      }}
+      className="acc-cloche"
     >
       <i className="ti ti-bell" aria-hidden="true"></i>
       {total > 0 && (
@@ -100,6 +95,17 @@ export default function Accueil() {
     chargerProfil()
   }, [])
 
+  /* Le haut de l'accueil est mauve foncé : la barre d'état du téléphone
+     (Android, app installée) prend la même teinte, puis revient à la
+     couleur de l'app en quittant la page. */
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (!meta) return
+    const avant = meta.getAttribute('content')
+    meta.setAttribute('content', '#2F1B5E')
+    return () => meta.setAttribute('content', avant)
+  }, [])
+
   useEffect(() => {
     if (!teamId) return
     supabase.from('equipes').select('nom').eq('id', teamId).single()
@@ -109,33 +115,36 @@ export default function Accueil() {
   return (
     <div className="accueil-v2">
 
-      {/* HEADER */}
-      <div className="accueil-v2-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div className="accueil-v2-avatar">
-            {avatarUrl
-              ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              : <i className="ti ti-user" style={{ fontSize: 22, color: 'var(--text-hint)' }}></i>
-            }
-          </div>
-          <div>
+      {/* HAUT EN DÉGRADÉ : salutation, recherche, clinique. Le dégradé suit la hauteur de ce bloc. */}
+      <div className="acc-haut">
+        {/* HEADER */}
+        <div className="accueil-v2-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="accueil-v2-avatar">
+              {avatarUrl
+                ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : <i className="ti ti-user" style={{ fontSize: 22, color: 'var(--text-hint)' }}></i>
+              }
+            </div>
+            <div>
            
-            <p style={{ fontSize: 14, color: 'var(--text-hint)', margin: 0 }}>{t('Bonjour')}</p>
-            <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{prenom || t('Bienvenue')}</h1>
-            {/* Le nom de la clinique est dans le widget Équipe, juste en dessous. */}
+              <p className="acc-bonjour">{t('Bonjour')}</p>
+              <h1 className="acc-nom">{prenom || t('Bienvenue')}</h1>
+              {/* Le nom de la clinique est dans le widget Équipe, juste en dessous. */}
+            </div>
           </div>
+          <ClocheMiniAccueil />
         </div>
-        <ClocheMiniAccueil />
+
+        {/* RECHERCHE */}
+        <button type="button" className="acc-recherche" onClick={() => navigate('/recherche')}>
+          <i className="ti ti-search" aria-hidden="true"></i>
+          <span>{t('Rechercher un outil ou un médicament')}</span>
+        </button>
+
+        {/* CLINIQUE (forfait Équipe) */}
+        <WidgetEquipe nomClinique={nomClinique} />
       </div>
-
-      {/* RECHERCHE */}
-      <button type="button" className="acc-recherche" onClick={() => navigate('/recherche')}>
-        <i className="ti ti-search" aria-hidden="true"></i>
-        <span>{t('Rechercher un outil ou un médicament')}</span>
-      </button>
-
-      {/* CLINIQUE (forfait Équipe) */}
-      <WidgetEquipe nomClinique={nomClinique} />
 
       {/* BOÎTE À OUTILS */}
       <section className="accueil-v2-section">

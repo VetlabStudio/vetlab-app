@@ -674,4 +674,6 @@ export default {
   "Reprendre ta liste": "Resume your list",
   "Composer une nouvelle liste": "Build a new list",
   "Aucun protocole pour {espece}. Compose une liste et enregistre-la pour la retrouver ici.": "No protocol for {espece}. Build a list and save it to find it here.",
+  "Voies différentes dans cette seringue ({voies}). Un mélange se donne par une seule voie.": "Different routes in this syringe ({voies}). A mixture is given by a single route.",
+  "Ce médicament est en {voie}, le reste de la seringue {n} est en {autre}. Un mélange se donne par une seule voie.": "This drug is {voie}, the rest of syringe {n} is {autre}. A mixture is given by a single route.",
 }

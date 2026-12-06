@@ -152,7 +152,7 @@ function itemDepuisFiche(m) {
 function itemManuel() {
   return {
     cle: cleUnique(), manuel: true, nom: '', poso: '', unite_dose: 'mg/kg', unite_fiche: 'mg/kg',
-    dose_min: null, dose_max: null, concentration: '', unite_concentration: 'mg/mL', voies: [], voie: '',
+    dose_min: null, dose_max: null, concentration: '', unite_concentration: 'mg/mL', voies: ['IV', 'IM', 'SC', 'PO'], voie: '',
   }
 }
 
@@ -229,6 +229,16 @@ function SeringueMelange({ volumes, couleurs, taille }) {
 /* Seringues partagées : numéros utilisés par les cartes, dans l'ordre. */
 const MAX_SERINGUES = 3
 const seringuesUtilisees = items => [...new Set(items.map(i => i.seringue).filter(Boolean))].sort((a, b) => a - b)
+// Voies choisies dans une seringue (sans doublon) : plus d'une, c'est une erreur de mélange.
+const voiesDeSeringue = (items, n) => [...new Set(items.filter(i => i.seringue === n && i.voie).map(i => i.voie))]
+// Voie la plus fréquente d'une seringue : celle du mélange ; les autres sont signalées.
+function voiePrincipale(items, n) {
+  const compte = new Map()
+  for (const i of items) if (i.seringue === n && i.voie) compte.set(i.voie, (compte.get(i.voie) || 0) + 1)
+  let meilleure = null
+  for (const [voie, nb] of compte) if (meilleure === null || nb > compte.get(meilleure)) meilleure = voie
+  return meilleure
+}
 
 /* Volume de chaque mélange (au moins deux médicaments dans la même
    seringue) ; les couleurs suivent celles des cartes. */
@@ -247,7 +257,9 @@ function TotauxMelanges({ items, poidsKg }) {
     return (
       <div key={n} className="proto-total" aria-live="polite">
         <div className="proto-total-texte">
-          <span className="proto-total-titre">{t('Seringue {n}', { n })}</span>
+          <span className="proto-total-titre">
+            {t('Seringue {n}', { n })}{voiesDeSeringue(items, n).length === 1 ? ` · ${voiesDeSeringue(items, n)[0]}` : ''}
+          </span>
           <span className="proto-total-legende">
             {dedans.map(({ item, i }) => (
               <span key={item.cle}><span className="proto-pastille" style={{ background: COULEURS[i % COULEURS.length] }}></span>{item.nom || t('Sans nom')}</span>
@@ -265,13 +277,19 @@ function TotauxMelanges({ items, poidsKg }) {
             <span className="proto-vol-texte proto-vol-texte--vide"><b>?</b> mL</span>
           )}
         </div>
+        {voiesDeSeringue(items, n).length > 1 && (
+          <p className="proto-voie-conflit proto-voie-conflit--total">
+            <i className="ti ti-alert-triangle" aria-hidden="true"></i>
+            {t('Voies différentes dans cette seringue ({voies}). Un mélange se donne par une seule voie.', { voies: voiesDeSeringue(items, n).join(', ') })}
+          </p>
+        )}
       </div>
     )
   })
 }
 
 /* ─── CARTE D'UN MÉDICAMENT ────────────────────────────────── */
-function CarteMedicament({ item, index, espece, seringues, poidsKg, onChange, onRetirer, autoFocusNom }) {
+function CarteMedicament({ item, index, espece, seringues, voieSeringue, poidsKg, onChange, onRetirer, autoFocusNom }) {
   const r = calculer(item, poidsKg)
   const couleur = COULEURS[index % COULEURS.length]
   const poso = lireNombrePositif(item.poso)
@@ -342,27 +360,35 @@ function CarteMedicament({ item, index, espece, seringues, poidsKg, onChange, on
         </button>
       </div>
 
-      {item.voies.length > 1 && (
-        <div className="proto-voies" role="radiogroup" aria-label={t('Voie d\'administration')}>
-          {item.voies.map(v => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={item.voie === v}
-              className={`proto-voie ${item.voie === v ? 'actif' : ''}`}
-              onClick={() => onChange({ voie: v })}
-            >
-              {v}
-            </button>
-          ))}
+      {/* Voie : choix sur place s'il y en a plusieurs dans la fiche, sinon la seule permise. */}
+      {item.voies.length > 0 && (
+        <div className="proto-voie-ligne">
+          <span id={`voie-${item.cle}`}>{t('Voie')}</span>
+          {item.voies.length > 1 ? (
+            <div className="proto-voies" role="radiogroup" aria-labelledby={`voie-${item.cle}`}>
+              {item.voies.map(v => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={item.voie === v}
+                  className={`proto-voie ${item.voie === v ? 'actif' : ''}`}
+                  onClick={() => onChange({ voie: v })}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="proto-voie proto-voie--seule">{item.voies[0]}</span>
+          )}
         </div>
       )}
 
       <div className="proto-med-corps">
         <div className="proto-med-gauche">
           <span className="proto-poso-label">
-            {t('Posologie')}{item.voies.length === 1 ? ` · ${item.voie}` : ''}
+            {t('Posologie')}
           </span>
           <div className={`proto-poso-champ ${r.horsPlage ? 'hors' : ''}`}>
             <input
@@ -447,6 +473,12 @@ function CarteMedicament({ item, index, espece, seringues, poidsKg, onChange, on
               </button>
             ))}
           </div>
+          {voieSeringue && item.voie && item.voie !== voieSeringue && (
+            <p className="proto-voie-conflit">
+              <i className="ti ti-alert-triangle" aria-hidden="true"></i>
+              {t('Ce médicament est en {voie}, le reste de la seringue {n} est en {autre}. Un mélange se donne par une seule voie.', { voie: item.voie, n: item.seringue, autre: voieSeringue })}
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -904,8 +936,18 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
   // Les exemples d'Adjuvet d'abord, puis ceux de la personne et de sa clinique.
   const tous = [...PROTOCOLES_EXEMPLES, ...(protocoles || [])]
 
+  /* Placé dans une seringue, un médicament prend la voie des autres
+     médicaments de cette seringue, si sa fiche la permet. */
   function majItem(cle, changements) {
-    setItems(liste => liste.map(i => (i.cle === cle ? { ...i, ...changements } : i)))
+    setItems(liste => liste.map(i => {
+      if (i.cle !== cle) return i
+      const maj = { ...i, ...changements }
+      if (changements.seringue) {
+        const voieSeringue = liste.find(x => x.cle !== cle && x.seringue === changements.seringue && x.voie)?.voie
+        if (voieSeringue && maj.voies.includes(voieSeringue)) maj.voie = voieSeringue
+      }
+      return maj
+    }))
   }
 
   // Un médicament ajouté arrive toujours à part : on choisit soi-même sa seringue.
@@ -1029,7 +1071,9 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
         if (dedans.length < 2) continue
         const volumes = dedans.map(i => calculer(i, poidsKg).volume)
         const total = volumes.every(v => v !== null) ? ` = ${texteVolume(volumes.reduce((a, b) => a + b, 0))} mL` : ''
-        lignes.push(`${t('Seringue {n}', { n })} : ${dedans.map(i => i.nom || t('Sans nom')).join(' + ')}${total}`)
+        const voies = voiesDeSeringue(items, n)
+        const voie = voies.length === 1 ? ` (${voies[0]})` : ''
+        lignes.push(`${t('Seringue {n}', { n })}${voie} : ${dedans.map(i => i.nom || t('Sans nom')).join(' + ')}${total}`)
       }
     }
     try {
@@ -1159,6 +1203,7 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
                   seringues={melange && items.length > 1
                     ? Array.from({ length: Math.min(Math.max(0, ...seringuesUtilisees(items)) + 1, MAX_SERINGUES) }, (_, k) => k + 1)
                     : null}
+                  voieSeringue={melange && item.seringue ? voiePrincipale(items, item.seringue) : null}
                   poidsKg={poidsKg}
                   onChange={c => majItem(item.cle, c)}
                   onRetirer={() => setItems(liste => liste.filter(x => x.cle !== item.cle))}

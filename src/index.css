@@ -253,7 +253,8 @@ input {
    =========================== */
 
 .accueil-v2 {
-  background: #eef3f3 url('/background-accueil.jpg') top center / cover no-repeat;
+  /* Fond mauve pâle ; le haut (.acc-haut) porte le dégradé foncé. */
+  background: #E7DEF3;
   padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 0px;
   display: flex;
   flex-direction: column;
@@ -277,6 +278,48 @@ input {
   box-sizing: border-box;
 }
 
+/* Haut de l'accueil : dégradé mauve (comme le bandeau Équipe) qui se
+   fond sans coupure dans le mauve pâle de la page. Le dégradé couvre
+   ce bloc, du haut de l'écran jusque sous son dernier élément (la
+   recherche, ou le widget de la clinique) : sa longueur suit le contenu
+   et « Boîte à outils » tombe toujours dans le pâle. */
+.acc-haut {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 14px;
+}
+
+.acc-haut::after {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  top: calc(-14px - env(safe-area-inset-top, 0px));
+  left: -16px;
+  right: -16px;
+  bottom: 0;
+  background:
+    radial-gradient(70% 45% at 88% 10%, rgba(201, 173, 240, 0.75) 0%, rgba(201, 173, 240, 0) 70%),
+    linear-gradient(180deg, #2F1B5E 0%, #4A2C86 30%, #6E48B4 52%, #9B76D8 68%, #C6B0EA 84%, #E7DEF3 100%);
+  pointer-events: none;
+}
+
+/* Symbole Adjuvet en filigrane, comme le bandeau Équipe */
+.acc-haut::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(-264px - env(safe-area-inset-top, 0px));
+  left: 14px;
+  width: 560px;
+  height: 470px;
+  background: rgba(255, 255, 255, 0.10);
+  -webkit-mask: url('/symbole-fond.svg') no-repeat center / contain;
+  mask: url('/symbole-fond.svg') no-repeat center / contain;
+  pointer-events: none;
+}
+
 /* ─── HEADER ─────────────────────────────────── */
 
 .accueil-v2-header {
@@ -294,10 +337,41 @@ input {
   overflow: hidden;
   flex-shrink: 0;
   background: var(--bg-card);
-  border: 2px solid var(--border);
+  border: 2px solid rgba(255, 255, 255, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Bonjour et nom : en blanc, sur le mauve foncé */
+.acc-bonjour {
+  margin: 0;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.acc-nom {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* Cloche : rond blanc, icône marine */
+.acc-cloche {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 20px;
+  color: var(--primary);
+  cursor: pointer;
 }
 
 .accueil-v2-bonjour {
@@ -13693,9 +13767,9 @@ button.perso-etape-num { cursor: pointer; }
   min-height: 48px;
   padding: 0 16px;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  box-shadow: 0 1px 3px rgba(33, 48, 88, 0.06);
+  box-shadow: 0 6px 18px rgba(47, 27, 94, 0.18);
   font-family: var(--font);
   font-size: 14px;
   color: var(--text-hint);
@@ -14910,8 +14984,8 @@ button.perso-etape-num { cursor: pointer; }
 
 /* Anneau décoratif, comme sur l'accueil */
 /* Symbole Adjuvet (le « C » et la boucle, sans la moustache) en filigrane,
-   grossi et coupé, comme le fond de l'accueil. Le widget de l'accueil
-   garde seulement le dégradé : l'accueil a déjà le motif en fond. */
+   grossi et coupé. Le haut de l'accueil reprend le même dégradé et le
+   même symbole. */
 .eq-hero::before {
   content: '';
   position: absolute;
@@ -15354,11 +15428,14 @@ button.perso-etape-num { cursor: pointer; }
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  background: var(--violet-fonce);
-  background: var(--degrade-adjuvet);
+  /* Mauve pâle, un peu translucide sur le dégradé du haut de l'accueil */
+  background: rgba(247, 243, 253, 0.82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 18px;
-  box-shadow: 0 8px 22px rgba(62, 44, 134, 0.25);
-  color: #fff;
+  box-shadow: 0 8px 22px rgba(47, 27, 94, 0.16);
+  color: var(--primary);
 }
 
 .weq-tete {
@@ -15370,7 +15447,7 @@ button.perso-etape-num { cursor: pointer; }
   background: none;
   border: none;
   font-family: var(--font);
-  color: #fff;
+  color: var(--primary);
   text-align: left;
   cursor: pointer;
 }
@@ -15381,11 +15458,11 @@ button.perso-etape-num { cursor: pointer; }
   gap: 4px;
   flex-shrink: 0;
   padding: 3px 9px;
-  background: #F8F0B8;
+  background: #D3C6EE;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
-  color: #5B4A00;
+  color: var(--violet-action);
 }
 
 .weq-nom {
@@ -15400,7 +15477,7 @@ button.perso-etape-num { cursor: pointer; }
 
 .weq-tete > .ti {
   font-size: 18px;
-  opacity: 0.8;
+  opacity: 0.6;
 }
 
 .weq-tuiles {
@@ -15417,11 +15494,11 @@ button.perso-etape-num { cursor: pointer; }
   gap: 10px;
   min-height: 60px;
   padding: 10px 12px;
-  background: rgba(47, 27, 94, 0.30);
+  background: rgba(255, 255, 255, 0.75);
   border: none;
   border-radius: 12px;
   font-family: var(--font);
-  color: #fff;
+  color: var(--primary);
   text-align: left;
   cursor: pointer;
 }
@@ -15429,7 +15506,7 @@ button.perso-etape-num { cursor: pointer; }
 .weq-tuile > .ti {
   flex-shrink: 0;
   font-size: 18px;
-  opacity: 0.9;
+  color: var(--violet-action);
 }
 
 .weq-texte {
@@ -15446,9 +15523,13 @@ button.perso-etape-num { cursor: pointer; }
   line-height: 1.05;
 }
 
+.weq-texte > span:not(.weq-retard) {
+  color: var(--text-hint);
+}
+
 .weq-texte--calme {
   font-size: 13px;
-  opacity: 0.85;
+  color: var(--text-hint);
 }
 
 .weq-retard {
@@ -17995,3 +18076,22 @@ button.perso-etape-num { cursor: pointer; }
 .proto-fiches .proto-ligne:last-child { border-bottom: none; }
 .proto-reprendre { cursor: pointer; }
 .proto-reprendre > .ti { font-size: 20px; color: var(--text-hint); }
+
+/* Mode protocole : voie d'administration et voies différentes dans une seringue */
+.proto-voie-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.proto-voie-ligne > span:first-child { font-size: 13.5px; font-weight: 600; color: var(--primary); }
+.proto-voie--seule { cursor: default; background: var(--accent-light); color: var(--primary); }
+.proto-voie-conflit {
+  flex-basis: 100%;
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff3cd;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #7a4f00;
+}
+.proto-voie-conflit .ti { flex-shrink: 0; font-size: 15px; margin-top: 1px; color: var(--accent-gold); }
+.proto-total { flex-wrap: wrap; }
+.proto-voie-conflit--total { margin-top: 2px; }
