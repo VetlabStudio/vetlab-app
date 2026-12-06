@@ -13761,6 +13761,13 @@ button.perso-etape-num { cursor: pointer; }
   min-width: 0;
 }
 
+.rech-ligne-titre-rangee {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
 .rech-ligne-titre {
   font-size: 14px;
   font-weight: 600;

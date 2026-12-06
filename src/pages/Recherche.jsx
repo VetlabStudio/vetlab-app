@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useProfil } from '../context/ProfilContext'
 import { t } from '../lib/i18n'
+import { ESPECES_CONFIG, libelleEspeces } from '../data/especes'
 import { correspond, cleRecherche } from '../lib/recherche'
 import { estExotiqueSeulement } from '../lib/especesExotiques'
 import { chargerProtocolesLabo } from '../lib/protocolesLabo'
@@ -53,6 +54,7 @@ async function chargerCatalogue({ estEquipe, teamId }) {
       .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
       .map(m => ({
         type: 'medicament', cle: m.id, titre: m.nom, detail: m.categorie ? t(m.categorie) : '',
+        especes: m.especes || [],
         route: `/drogues/fiche/${m.id}`,
       })),
     protocoles: protocoles.map(p => ({
@@ -87,7 +89,15 @@ function Ligne({ element, onOuvrir, droite }) {
       <button type="button" className="rech-ligne-bouton" onClick={() => onOuvrir(element)}>
         <IconeElement element={element} />
         <span className="rech-ligne-texte">
-          <span className="rech-ligne-titre">{element.titre}</span>
+          {/* Espèces en étiquette, comme dans les Favoris : distingue deux fiches au même nom. */}
+          <span className="rech-ligne-titre-rangee">
+            <span className="rech-ligne-titre">{element.titre}</span>
+            {element.type === 'medicament' && element.especes?.length > 0 && (
+              <span className="fav-espece" title={element.especes.map(x => ESPECES_CONFIG[x]?.label || x).join(', ')}>
+                {libelleEspeces(element.especes)}
+              </span>
+            )}
+          </span>
           {element.detail && <span className="rech-ligne-detail">{element.detail}</span>}
         </span>
       </button>
