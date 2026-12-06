@@ -31,7 +31,7 @@ const TABLES_HORS_LIGNE = new Set([
   'medicaments', 'medicaments_custom', 'favoris', 'sous_categories',
   'labo_categories', 'labo_protocoles', 'labo_protocoles_user',
   'labo_etapes', 'labo_etapes_user', 'labo_etapes_user_custom',
-  'chartes_radio', 'profiles', 'equipes',
+  'chartes_radio', 'profiles', 'equipes', 'protocoles_calcul',
 ])
 
 // Au-delà de ce délai, la page enregistrée est servie (réseau très lent).

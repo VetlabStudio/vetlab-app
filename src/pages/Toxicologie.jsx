@@ -12,6 +12,7 @@ import {
   INTOXICATIONS_ANTIDOTES, DEMARCHE_DIAGNOSTIC, TOXIDROMES, NOTE_TOXIDROMES,
   DECONTAMINATION, TESTS_DIAG, TABLE_LABO, CHECKLIST_ANAMNESE, RESSOURCES,
 } from '../data/toxicologie'
+import { SOURCE_CLINIQUE } from '../data/toxicologieClinique'
 
 /* Toxicologie, organisée par tâche :
    - accueil : « Qu'a-t-il avalé ou touché? » (recherche), le patient
@@ -265,6 +266,41 @@ function EspecesTouchees({ toxique, espece }) {
   )
 }
 
+// Décision oui / non / avec prudence (faire vomir, charbon activé).
+const DECISIONS = {
+  oui: { icone: 'ti-circle-check', mot: 'Oui' },
+  non: { icone: 'ti-circle-x', mot: 'Non' },
+  prudence: { icone: 'ti-alert-circle', mot: 'Avec prudence' },
+}
+
+function LigneDecision({ libelle, valeur }) {
+  if (!valeur) return null
+  const [reponse, precision] = valeur
+  const d = DECISIONS[reponse]
+  return (
+    <p className={`tox-faire-ligne tox-faire-ligne--${reponse}`}>
+      <i className={`ti ${d.icone}`} aria-hidden="true"></i>
+      <span><strong>{libelle}</strong> : {t(d.mot)}.{precision && <> {precision}</>}</span>
+    </p>
+  )
+}
+
+function SignesDelais({ delais }) {
+  return (
+    <section className="tox-chrono">
+      <h3><i className="ti ti-clock" aria-hidden="true"></i>{t('Signes et délais')}</h3>
+      <ol>
+        {delais.map(([quand, signes], i) => (
+          <li key={i}>
+            <strong>{quand}</strong>
+            <span>{signes}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 // ─── FICHE PLEIN ÉCRAN ────────────────────────────────────
 function Fiche({ toxique, espece, onFermer, onVue, onUrgence }) {
   const [photo, setPhoto] = useState(false)
@@ -279,6 +315,7 @@ function Fiche({ toxique, espece, onFermer, onVue, onUrgence }) {
   const sous = [toxique.sous, toxique.categorie && t(MILIEUX_PLANTES[toxique.categorie])].filter(Boolean).join(' · ')
   const antidote = toxique.antidote && INTOXICATIONS_ANTIDOTES.find(a => a.id === toxique.antidote)
   const premiere = toxique.decon && DECONTAMINATION.find(d => d.id === toxique.decon)
+  const c = toxique.clinique
   const aPhoto = !!(toxique.img && toxique.dossier)
 
   return (
@@ -304,10 +341,13 @@ function Fiche({ toxique, espece, onFermer, onVue, onUrgence }) {
 
           {/* 1. Agir */}
           <Verdict toxique={toxique} espece={espece} />
+          {c?.dose && <SectionFiche icone="ti-scale" titre={t('Dose toxique')} texte={c.dose} />}
 
           <section className="tox-faire">
             <h3>{t('Que faire maintenant')}</h3>
-            {toxique.pasEmese && (
+            {c && <LigneDecision libelle={t('Faire vomir')} valeur={c.vomir} />}
+            {c && <LigneDecision libelle={t('Charbon activé')} valeur={c.charbon} />}
+            {!c?.vomir && toxique.pasEmese && (
               <p className="tox-faire-ligne tox-faire-ligne--non">
                 <i className="ti ti-circle-x" aria-hidden="true"></i>
                 <span><strong>{t('Ne pas faire vomir')}</strong> : {toxique.pasEmese}</span>
@@ -319,12 +359,29 @@ function Fiche({ toxique, espece, onFermer, onVue, onUrgence }) {
                 <span><strong>{t('Commencer par')}</strong> : {premiere.methode.toLowerCase()}.</span>
               </p>
             )}
-            {antidote && (
+            {antidote ? (
               <button type="button" className="tox-faire-ligne tox-faire-ligne--lien" onClick={() => onVue('antidotes', antidote.id)}>
                 <i className="ti ti-vaccine" aria-hidden="true"></i>
-                <span><strong>{tn(antidote.antidotes.length, 'Antidote', 'Antidotes')}</strong> : {antidote.antidotes.map(a => a.generique).join(', ')}</span>
+                <span><strong>{tn(antidote.antidotes.length, 'Antidote', 'Antidotes')}</strong> : {c?.antidote || antidote.antidotes.map(a => a.generique).join(', ')}</span>
                 <i className="ti ti-chevron-right" aria-hidden="true"></i>
               </button>
+            ) : c?.antidote && (
+              <p className="tox-faire-ligne">
+                <i className="ti ti-vaccine" aria-hidden="true"></i>
+                <span><strong>{t('Antidote')}</strong> : {c.antidote}</span>
+              </p>
+            )}
+            {c?.traitement?.length > 0 && (
+              <div className="tox-faire-gestes">
+                <strong>{t('Traitement')}</strong>
+                <ul>{c.traitement.map((g, i) => <li key={i}>{g}</li>)}</ul>
+              </div>
+            )}
+            {c?.surveiller && (
+              <p className="tox-faire-ligne">
+                <i className="ti ti-eye" aria-hidden="true"></i>
+                <span><strong>{t('Surveiller')}</strong> : {c.surveiller}</span>
+              </p>
             )}
             <div className="tox-faire-boutons">
               <button type="button" className="tox-bouton tox-bouton--marine" onClick={() => onVue('decontamination', toxique.decon)}>
@@ -339,12 +396,17 @@ function Fiche({ toxique, espece, onFermer, onVue, onUrgence }) {
           <SectionFiche icone="ti-info-circle" titre={t('À noter')} texte={toxique.notes} variante="tox-section--note" />
 
           {/* 2. Reconnaître */}
-          <SectionFiche icone="ti-activity-heartbeat" titre={t('Signes cliniques')} texte={toxique.signes} />
+          {c?.delais?.length
+            ? <SignesDelais delais={c.delais} />
+            : <SectionFiche icone="ti-activity-heartbeat" titre={t('Signes cliniques')} texte={toxique.signes} />}
           <EspecesTouchees toxique={toxique} espece={espece} />
+          {c?.pronostic && <SectionFiche icone="ti-chart-line" titre={t('Pronostic')} texte={c.pronostic} />}
 
           {/* 3. Comprendre */}
           {plante && <Repli icone="ti-eye" titre={t('Identification')} texte={toxique.identification} />}
           <Repli icone="ti-atom-2" titre={t('Mécanisme')} texte={toxique.mecanisme} />
+          {c?.delais?.length > 0 && <Repli icone="ti-activity-heartbeat" titre={t('Signes en détail')} texte={toxique.signes} />}
+          {c && <p className="tox-source-fiche">{t('Source')} : {SOURCE_CLINIQUE}, {t('chapitre {n}', { n: c.chap })}.</p>}
         </div>
       </div>
 

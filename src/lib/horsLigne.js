@@ -16,6 +16,7 @@ const TABLES = [
   'medicaments', 'medicaments_custom', 'favoris', 'sous_categories',
   'labo_categories', 'labo_protocoles', 'labo_protocoles_user',
   'labo_etapes', 'labo_etapes_user', 'labo_etapes_user_custom',
+  'protocoles_calcul',
 ]
 
 function lire(cle) {

@@ -1,5 +1,9 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useContext } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import LienFavoris from '../components/LienFavoris'
+import SelecteurEspece from '../components/SelecteurEspece'
+import CalculProtocole from '../components/CalculProtocole'
+import { NavDirectionContext } from '../context/NavigationContext'
 import { lireNombrePositif } from '../lib/nombres'
 import { arrondirDose, arrondirMcg, calculComprimes } from '../lib/doses'
 import { ChoixForme, ChampTeneur, ResultatComprimes } from '../components/Comprimes'
@@ -52,6 +56,20 @@ function DemarcheCollapsible({ resultat, poids, unitePoids }) {
 
 // ─── PAGE PRINCIPALE ──────────────────────────────────────
 export default function Calculateurs() {
+  /* Deux modes : un médicament (le calculateur d'origine) ou un protocole
+     (un poids, plusieurs médicaments). Le mode vit dans l'adresse
+     (?mode=protocole) ; le poids est partagé entre les deux. */
+  const [params, setParams] = useSearchParams()
+  const { skipNextRef } = useContext(NavDirectionContext)
+  const modeProtocole = params.get('mode') === 'protocole'
+  const [espece, setEspece] = useState('chien')
+
+  function changerMode(mode) {
+    if ((mode === 'protocole') === modeProtocole) return
+    skipNextRef.current = true
+    setParams(mode === 'protocole' ? { mode: 'protocole' } : {}, { replace: true })
+  }
+
   const [poids, setPoids] = useState('')
   const [unitePoids, setUnitePoids] = useState('kg')
   const [posologie, setPosologie] = useState('')
@@ -114,35 +132,69 @@ export default function Calculateurs() {
     }
   }, [poidsSaisi, unitePoids, posoSaisie, uniteDose, concSaisie, uniteConc, forme, teneurSaisie, uniteTeneur])
 
+  const kgPourProtocole = poidsSaisi === null
+    ? null
+    : unitePoids === 'lb' ? Math.round((poidsSaisi / 2.205) * 100) / 100 : poidsSaisi
+
+  const champPoids = (
+    <div className="champ">
+      <label>{t('Poids de l\'animal')}</label>
+      <div className="champ-input">
+        <div className="champ-icone-wrapper">
+          <img src="/icone-poids.svg" alt="poids" />
+        </div>
+        <input
+          type="text"
+          inputMode="decimal"
+          value={poids}
+          onChange={e => setPoids(e.target.value)}
+          placeholder="Ex: 5.2"
+        />
+        <div className="radio-groupe">
+          <button className={`radio-btn ${unitePoids === 'kg' ? 'active' : ''}`} onClick={() => setUnitePoids('kg')}>kg</button>
+          <button className={`radio-btn ${unitePoids === 'lb' ? 'active' : ''}`} onClick={() => setUnitePoids('lb')}>lb</button>
+        </div>
+      </div>
+      {invalide(poids, poidsSaisi) && (
+        <p className="fluido-erreur">{t('Poids invalide, entrez une valeur supérieure à 0.')}</p>
+      )}
+    </div>
+  )
+
+  const bascule = (
+    <SelecteurEspece
+      valeur={modeProtocole ? 'protocole' : 'simple'}
+      onChange={changerMode}
+      etiquette={t('Mode de calcul')}
+      options={[{ id: 'simple', label: t('Un médicament') }, { id: 'protocole', label: t('Protocole') }]}
+    />
+  )
+
+  if (modeProtocole) {
+    return (
+      <div className="page-calculateurs">
+        <LienFavoris />
+        <div className="calc-form">
+          {bascule}
+          <CalculProtocole poidsKg={kgPourProtocole} espece={espece} onEspece={setEspece} champPoids={champPoids} />
+          <div className="calc-avertissement">
+            <i className="ti ti-alert-circle"></i>
+            {t('Valide toujours le dosage avec un vétérinaire avant d\'administrer un médicament. Ce calculateur est un outil d\'aide, votre jugement clinique prime en tout temps.')}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="page-calculateurs">
       <LienFavoris />
 
       <div className="calc-form">
+        {bascule}
 
         {/* Poids */}
-        <div className="champ">
-          <label>{t('Poids de l\'animal')}</label>
-          <div className="champ-input">
-            <div className="champ-icone-wrapper">
-              <img src="/icone-poids.svg" alt="poids" />
-            </div>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={poids}
-              onChange={e => setPoids(e.target.value)}
-              placeholder="Ex: 5.2"
-            />
-            <div className="radio-groupe">
-              <button className={`radio-btn ${unitePoids === 'kg' ? 'active' : ''}`} onClick={() => setUnitePoids('kg')}>kg</button>
-              <button className={`radio-btn ${unitePoids === 'lb' ? 'active' : ''}`} onClick={() => setUnitePoids('lb')}>lb</button>
-            </div>
-          </div>
-          {invalide(poids, poidsSaisi) && (
-            <p className="fluido-erreur">{t('Poids invalide, entrez une valeur supérieure à 0.')}</p>
-          )}
-        </div>
+        {champPoids}
 
         {/* Posologie */}
         <div className="champ">

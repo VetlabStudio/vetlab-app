@@ -10,6 +10,8 @@
    - antidote : id d'une intoxication de INTOXICATIONS_ANTIDOTES
    - decon : id de la méthode de DECONTAMINATION à montrer en premier */
 
+import { CLINIQUE } from './toxicologieClinique.js'
+
 // ─── DONNÉES ─────────────────────────────────────────────
 
 export const TOXIQUES = {
@@ -180,6 +182,11 @@ plantes: [
       identification: 'Fleur printanière bien connue aux pétales simples ou doubles, dans toutes les couleurs, portée sur une tige droite avec deux ou trois larges feuilles vert-bleu. Le bulbe ressemble à un oignon et peut être facilement déterré par les chiens.',
       mecanisme: 'Tulipaline (bulbe surtout)',
       signes: 'Hypersalivation, vomissements, diarrhée, dépression; fortes ingestions : tachycardie, dyspnée, tremblements, convulsions.' },
+    { nom: 'Algues bleu-vert (cyanobactéries)', categorie: 'sauvage', especes: ['chien', 'chat', 'cheval', 'vache'], toxicite: 'Très élevée (souvent mortelle)', sensibles: ['chien'],
+      identification: 'Pas une plante : des bactéries qui forment des floraisons dans les lacs, étangs et fossés chauds et peu profonds, surtout en été. Eau verte ou bleu-vert, écume ressemblant à de la peinture renversée, parfois des amas ou des grumeaux en bordure.',
+      mecanisme: 'Hépatotoxines (microcystines : nécrose hépatique aiguë) et neurotoxines (anatoxines : stimulation cholinergique massive). Une même floraison peut contenir plusieurs toxines.',
+      signes: 'Neurotoxines : raideur, tremblements, hypersalivation, larmoiement, diarrhée, convulsions, paralysie, en quelques minutes. Hépatotoxines : diarrhée, faiblesse, muqueuses pâles, choc en quelques heures.',
+      notes: 'Le chien est le plus exposé (baignade, eau bue, léchage du pelage). Risque aussi pour l\'humain : signaler la floraison aux autorités.' },
   ],
   aliments: [
     { nom: 'Alcool', img: 'alcool.jpg', especes: ['chien', 'chat', 'furet', 'oiseau'], toxicite: 'Élevée', sensibles: ['furet', 'oiseau'],
@@ -278,6 +285,22 @@ plantes: [
       mecanisme: 'Risque iatrogène, pas une ingestion accidentelle. Les antibiotiques qui ciblent le Gram positif (pénicillines, céphalosporines, lincosamides comme la clindamycine, macrolides comme l\'érythromycine) détruisent la flore intestinale et laissent proliférer Clostridium difficile : entérotoxémie souvent mortelle.',
       signes: 'Anorexie, diarrhée, déshydratation, hypothermie, abattement (signes 6 à 48h après le début du traitement). La streptomycine et la dihydrostreptomycine sont en plus directement toxiques chez la gerbille, le cobaye, le hamster et la souris.',
       notes: 'Privilégier un spectre Gram négatif (ex. fluoroquinolones) et la voie parentérale. Risque plus élevé par voie orale.' },
+    { nom: 'Cannabis (THC : comestibles, huiles, fleurs, concentrés)', especes: ['chien', 'chat'], toxicite: 'Modérée',
+      mecanisme: 'Le THC agit sur les récepteurs cannabinoïdes du cerveau. Les comestibles peuvent aussi contenir du chocolat ou du xylitol.',
+      signes: 'Abattement, ataxie, hyperesthésie, incontinence urinaire, mydriase, vomissements, hypersalivation, bradycardie, hypothermie, tremblements; agitation et vocalises chez certains.',
+      notes: 'Beaucoup d\'animaux malades, très peu de décès. Le chien est de loin le plus souvent touché.' },
+    { nom: 'Lactones macrocycliques (ivermectine, moxidectine, milbémycine)', especes: ['chien', 'chat'], toxicite: 'Modérée à élevée (très élevée chez les chiens porteurs de la mutation MDR1)', sensibles: ['chien'],
+      mecanisme: 'Stimulent les récepteurs GABA du cerveau. La glycoprotéine P empêche normalement leur entrée dans le cerveau; elle est absente chez les chiens porteurs de la mutation MDR1 (colley, berger australien, berger shetland et autres).',
+      signes: 'Mydriase, cécité, hypersalivation, vomissements, ataxie, désorientation, tremblements, convulsions, coma, hypoventilation, bradycardie.',
+      notes: 'Cause la plus fréquente : un chien qui mâchouille un tube de vermifuge pour chevaux.' },
+    { nom: 'Isoxazolines (fluralaner, afoxolaner, sarolaner, lotilaner)', especes: ['chien', 'chat'], toxicite: 'Faible à modérée',
+      mecanisme: 'Antiparasitaires externes qui bloquent les canaux chlorure des insectes; à forte dose, effets nerveux chez le mammifère.',
+      signes: 'Vomissements, ataxie, fasciculations, tremblements, convulsions souvent brèves, hyperesthésie, vocalises; hypothermie chez le chat.',
+      notes: 'Prudence chez les animaux épileptiques, même aux doses thérapeutiques.' },
+    { nom: 'Nicotine et tabac (cigarettes, gommes, timbres, liquides de vapoteuse)', especes: ['chien', 'chat'], toxicite: 'Élevée',
+      mecanisme: 'Stimule puis bloque les récepteurs nicotiniques (système nerveux, ganglions, jonction neuromusculaire).',
+      signes: 'Hypersalivation, vomissements, diarrhée, excitation, tremblements, tachycardie et hypertension, puis faiblesse, paralysie, bradycardie et arrêt respiratoire dans les cas graves.',
+      notes: 'Les liquides de vapoteuse sont très concentrés et s\'absorbent très vite.' },
   ],
   produits_menagers: [
     { nom: 'Antigel (éthylène glycol)', img: 'ethylene-glycol.jpg', especes: ['chien', 'chat', 'furet', 'oiseau'], toxicite: 'Très élevée (mortelle)', sensibles: ['chat'], antidote: 'antigel',
@@ -371,6 +394,10 @@ plantes: [
       mecanisme: 'Granulés de jardin contre limaces et escargots, parfois attirants (souvent à base de son). Diminue le GABA et la sérotonine dans le cerveau et augmente la perméabilité de la barrière hémato-encéphalique.',
       signes: 'Début rapide : tremblements intenses et continus, hyperthermie marquée, tachycardie, hypersalivation, ataxie, convulsions (surnommé "shake and bake").',
       notes: 'Aucun antidote spécifique : décontamination, myorelaxants (méthocarbamol), contrôle des convulsions et de l\'hyperthermie, soins intensifs.' },
+    { nom: 'Fer (suppléments, vitamines prénatales, engrais, chaufferettes)', especes: ['chien', 'chat'], toxicite: 'Modérée à élevée',
+      mecanisme: 'Corrosif pour le tube digestif, puis toxique pour les cellules (foie surtout) une fois les protéines de transport saturées. Calculer selon le fer élémentaire du produit.',
+      signes: 'Vomissements, diarrhée, saignement digestif, abattement, puis amélioration trompeuse, puis choc, acidose et atteinte hépatique.',
+      notes: 'Les comprimés de fer sont visibles à la radiographie.' },
   ],
 }
 
@@ -778,6 +805,7 @@ export function tousLesToxiques() {
       dossier: cat.dossier,
       niveau: niveauToxicite(t.toxicite),
       libelle: libelleToxicite(t.toxicite),
+      clinique: CLINIQUE[slug] || null,
     }
   }))
   return cacheTous
