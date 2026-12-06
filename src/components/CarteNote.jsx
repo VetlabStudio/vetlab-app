@@ -2,8 +2,9 @@ import { t } from '../lib/i18n'
 import { couleurCoin, couleurTexte, nomEtiquette, dateRelative } from '../lib/notes'
 import PastilleMembre from './PastilleMembre'
 
-/* Carte d'une note (notes personnelles et babillard) : fond crème, coin
-   plié de la couleur de l'étiquette, nom de l'étiquette sous le titre.
+/* Carte d'une note (notes personnelles et babillard) : carte blanche,
+   bande de la couleur de l'étiquette sur le côté gauche, nom de
+   l'étiquette en pastille sous le titre.
    rendu : affichage du texte (mentions en couleur au babillard).
    pied : remplace la date seule (ex. « Marie · Il y a 2 jours »).
    epinglee : petite punaise avant le pied.

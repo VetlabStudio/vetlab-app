@@ -20,13 +20,15 @@ export const OUTILS = [
   { id: 'transfusion',   label: t('Transfusion\nsanguine'),            icone: '/icone-sang.svg',       route: '/calculateurs/transfusion', pro: true },
   { id: 'toxicite',      label: t('Toxicité\nchocolat'),               icone: '/icone-chocolat.svg',   route: '/calculateurs/toxicite',    pro: true },
   { id: 'tempo',         label: t('Tap BPM'),                          icone: '/icone-tap.svg',        route: '/calculateurs/tempo',       pro: true },
-  { id: 'douleur-aigue', label: t('Évaluation de la\ndouleur aiguë'),  icone: '/icone-douleur.svg',    route: '/calculateurs/douleur-aigue' },
+  { id: 'exotiques',     label: t('Exotiques'),                        icone: '/icone-lapin.svg',      route: '/exotiques' },
   { id: 'monitoring',    label: t('Monitoring\nanesthésique'),         icone: '/icone-monitoring.svg', route: '/chirurgie/monitoring',     pro: true },
 ]
 
 // Outils qu'on peut épingler sans qu'ils soient dans la Boîte à outils.
+// La douleur aiguë (des liens vers les grilles externes) reste trouvable par la recherche.
 const AUTRES_OUTILS = [
   { id: 'examen-physique', label: t('Examen physique'), icone: '/icone-soins-generaux.svg', route: '/soins-generaux/examen-physique', pro: true },
+  { id: 'douleur-aigue', label: t('Évaluation de la\ndouleur aiguë'), icone: '/icone-douleur.svg', route: '/calculateurs/douleur-aigue' },
 ]
 
 export const TOUS_OUTILS = [...OUTILS, ...AUTRES_OUTILS]
@@ -38,7 +40,6 @@ export const SECTIONS = [
   { id: 'chirurgie',      label: t('Chirurgie'),        icone: '/icone-chirurgie-ref.svg',   route: '/chirurgie' },
   { id: 'soins-generaux', label: t('Soins\ngénéraux'),  icone: '/icone-soins-generaux.svg',  route: '/soins-generaux' },
   { id: 'toxicologie',    label: t('Toxicologie'),      icone: '/toxico.svg',                route: '/drogues/toxicologie', pro: true },
-  { id: 'exotiques',      label: t('Exotiques'),        icone: '/icone-lapin.svg',           route: '/exotiques' },
 ]
 
 // Pages de référence : tout ce qui vit sous ces préfixes…
@@ -55,6 +56,8 @@ const sansSautDeLigne = texte => texte.replace(/\s*\n\s*/g, ' ')
 // Icône d'une référence : celle de sa section.
 function iconeReference(route) {
   if (route.startsWith('/drogues/toxicologie')) return '/toxico.svg'
+  // Exotiques est maintenant un outil de l'accueil ; un ancien favori garde son icône.
+  if (route === '/exotiques') return '/icone-lapin.svg'
   if (route.startsWith('/exotiques/')) {
     const espece = route.split('/')[2]
     return ESPECES_CONFIG[espece]?.icone || '/icone-lapin.svg'

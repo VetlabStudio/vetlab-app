@@ -201,8 +201,12 @@ function LayoutPrincipal({ children }) {
             <div
               key="page-courante"
               className={transition ? `page-enter-${transition.direction}` : undefined}
+              /* Pendant l'animation, la page qui arrive prend le fond de la
+                 zone de contenu (blanc, ou celui de la page : lilas pour CRI,
+                 Notes, Équipe...) : elle cache la page qui part sans passer
+                 par le blanc. */
               style={transition
-                ? { position: 'absolute', inset: 0, background: 'var(--bg)' }
+                ? { position: 'absolute', inset: 0, background: 'inherit' }
                 : { height: '100%' }}
               onAnimationEnd={transition ? () => setTransition(null) : undefined}
             >

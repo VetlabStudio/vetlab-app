@@ -157,6 +157,9 @@ input {
   padding: 0;
   padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
+  /* Fond par défaut des pages ; une page lilas le change (voir :has(...)).
+     La page qui arrive pendant une transition en hérite (App.jsx). */
+  background: var(--bg);
 }
 
 /* ─── NAVIGATION BAS ──────────────────────────── */
@@ -13850,6 +13853,11 @@ button.perso-etape-num { cursor: pointer; }
   gap: 8px;
 }
 
+/* Nombre impair de références : la dernière prend toute la largeur. */
+.acc-reference:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .acc-reference {
   position: relative;
   display: flex;
@@ -14261,6 +14269,12 @@ button.perso-etape-num { cursor: pointer; }
   padding: 4px 16px calc(var(--fluido-nav-h) + 96px);
 }
 
+/* Notes : fond lilas pâle, les cartes blanches ressortent. */
+body:has(.nt-page:not(.nt-page--babillard)) .header,
+body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
+  background: #F6F4FB;
+}
+
 .nt-recherche {
   display: flex;
   align-items: center;
@@ -14363,13 +14377,14 @@ button.perso-etape-num { cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
+  gap: 6px;
   width: 100%;
-  padding: 12px;
+  padding: 14px;
   overflow: hidden;
-  background: #FBFAF6;
-  border: 1px solid #E9E5DC;
-  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid #E6E1F0;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(47, 27, 94, 0.05);
   font-family: var(--font);
   color: var(--text-primary);
   text-align: left;
@@ -14381,46 +14396,24 @@ button.perso-etape-num { cursor: pointer; }
   transform: scale(0.98);
 }
 
-/* Coin plié : le coin haut droit de la feuille est rabattu.
-   - la carte est découpée en biais (on voit le fond de la page) ;
-   - le rabat, de la couleur de l'étiquette, est replié sur la carte ;
-   - une ombre douce sous le rabat donne l'épaisseur du pli. */
+/* Carte avec étiquette (ou couleur choisie) : une bande de sa couleur sur
+   le côté gauche, et le nom de l'étiquette en pastille de la même teinte. */
 .nt-carte--coin {
-  --nt-pli: 26px;
-  clip-path: polygon(0 0, calc(100% - var(--nt-pli)) 0, 100% var(--nt-pli), 100% 100%, 0 100%);
+  padding-left: 18px;
 }
 
-.nt-carte--coin::before,
-.nt-carte--coin::after {
+.nt-carte--coin::before {
   content: '';
   position: absolute;
   top: 0;
-  right: 0;
-  width: var(--nt-pli);
-  height: var(--nt-pli);
-  clip-path: polygon(0 0, 100% 100%, 0 100%);
-}
-
-/* Ombre portée du rabat sur la feuille : un liseré fin sous le pli */
-.nt-carte--coin::before {
-  transform: translate(-1.5px, 1.5px);
-  background: rgba(33, 48, 88, 0.12);
-}
-
-/* Le rabat : plus clair près du pli, un peu plus foncé vers la pointe */
-.nt-carte--coin::after {
-  background:
-    linear-gradient(to top right, rgba(33, 48, 88, 0.10), rgba(255, 255, 255, 0.25) 70%),
-    var(--nt-coin);
-  border-bottom-left-radius: 3px;
-}
-
-.nt-carte--coin .nt-carte-titre {
-  padding-right: 18px;
+  bottom: 0;
+  left: 0;
+  width: 5px;
+  background: var(--nt-coin);
 }
 
 .nt-carte-titre {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -14432,9 +14425,13 @@ button.perso-etape-num { cursor: pointer; }
 
 .nt-carte-etiquette {
   max-width: 100%;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: #F1EEF8;
+  background: color-mix(in srgb, var(--nt-coin, #E6E1F0) 30%, #FFFFFF);
   font-size: 12.5px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
@@ -15301,7 +15298,6 @@ button.perso-etape-num { cursor: pointer; }
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding-right: 22px;
   font-size: 13px;
   font-weight: 700;
 }
