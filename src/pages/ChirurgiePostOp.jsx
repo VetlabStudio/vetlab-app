@@ -17,7 +17,7 @@ const SECTIONS = [
   {
     id: 'douleur',
     icone: 'ti-pill',
-    couleur: '#702F3A',
+    couleur: '#7A2246',
     titre: t('Contrôle de la douleur'),
     items: [
       t('Administrer les analgésiques prescrits selon le protocole (AINS, opioïdes, agents adjuvants).'),

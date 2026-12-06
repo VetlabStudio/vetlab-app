@@ -18,13 +18,13 @@ const TYPES_CHOCOLAT = [
 
 const COULEUR_DANGER = {
   attention: '#D7A35C',
-  critique:  '#702F3A',
+  critique:  '#7A2246',
 }
 
 const SEUILS = [
   { label: t('Premiers symptômes'),     min: 20,  max: 40,  couleur: '#D2CA5F' },
   { label: t('Symptômes graves'),       min: 40,  max: 80,  couleur: '#D7A35C' },
-  { label: t('Potentiellement mortel'), min: 80,  max: null, couleur: '#702F3A' },
+  { label: t('Potentiellement mortel'), min: 80,  max: null, couleur: '#7A2246' },
 ]
 
 function getNiveau(doseKg) {
@@ -67,7 +67,7 @@ export default function ToxiciteChocolat() {
   const niveauConfig = {
     attention: { couleur: '#7a6500', bg: '#fff9e0', border: '#D2CA5F', icone: '/icone-avertissement.svg', texte: t('Attention - Symptômes possibles'), conseil: t('La dose ingérée peut entraîner des symptômes légers (vomissements, diarrhée, agitation). Un suivi clinique est recommandé et une décontamination peut être envisagée si l\'ingestion est récente.') },
     danger:    { couleur: '#7a4000', bg: '#fff3e0', border: '#D7A35C', icone: '/icone-urgence.svg',       texte: t('Danger - Symptômes graves probables'), conseil: t('Dose associée à des symptômes graves (tachycardie, tremblements, convulsions). Une décontamination immédiate et une prise en charge symptomatique sont indiquées. Contacter le centre antipoison vétérinaire au besoin.') },
-    critique:  { couleur: '#702F3A', bg: '#ffeaea', border: '#702F3A', icone: '/icone-poison.svg',        texte: t('Dose supérieure à la dose létale minimale connue (80 mg/kg). Prise en charge d\'urgence requise. Si ingestion < 2h : induction des vomissements et charbon activé. Il n\'existe pas d\'antidote : traitement symptomatique uniquement.') },
+    critique:  { couleur: '#7A2246', bg: '#ffeaea', border: '#7A2246', icone: '/icone-poison.svg',        texte: t('Dose supérieure à la dose létale minimale connue (80 mg/kg). Prise en charge d\'urgence requise. Si ingestion < 2h : induction des vomissements et charbon activé. Il n\'existe pas d\'antidote : traitement symptomatique uniquement.') },
   }
 
   function changerUnitePoids(unite) {

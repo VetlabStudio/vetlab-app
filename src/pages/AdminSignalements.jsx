@@ -13,7 +13,7 @@ import { traduireErreur } from '../lib/messagesErreur'
 
 const VERT = '#2E7D62'
 const TYPES = {
-  dose: { label: 'Dose', couleur: 'var(--accent-red)', fond: 'rgba(168,72,85,0.1)' },
+  dose: { label: 'Dose', couleur: 'var(--accent-red)', fond: 'rgba(168,50,94,0.1)' },
   info: { label: 'Information', couleur: 'var(--primary)', fond: 'rgba(33,48,88,0.08)' },
   coquille: { label: 'Coquille', couleur: 'var(--text-secondary)', fond: 'var(--bg-secondary)' },
   autre: { label: 'Autre', couleur: 'var(--text-secondary)', fond: 'var(--bg-secondary)' },

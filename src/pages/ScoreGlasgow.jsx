@@ -44,8 +44,8 @@ function getInterpretation(total) {
   if (total === null) return null
   if (total <= 8) return {
     couleur: 'var(--accent-red)',
-    bg: 'rgba(112, 47, 58, 0.08)',
-    bordure: 'rgba(112, 47, 58, 0.3)',
+    bg: 'rgba(122, 34, 70, 0.08)',
+    bordure: 'rgba(122, 34, 70, 0.3)',
     icone: 'ti-urgent',
     titre: t('Pronostic grave'),
     texte: t('Score 3-8. Pronostic très sombre. Prise en charge intensive et immédiate nécessaire.'),

@@ -37,7 +37,7 @@ const ASA = [
   {
     classe: 'E',
     risque: 'Urgence',
-    couleur: '#702F3A',
+    couleur: '#7A2246',
     description: 'Modificateur appliqué à toute classe lorsque la chirurgie est pratiquée en urgence (ex. : III E). Augmente significativement le risque.',
     exemples: ['Toute procédure ne pouvant être reportée sans risque vital'],
   },

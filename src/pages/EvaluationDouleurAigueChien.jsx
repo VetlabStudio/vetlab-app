@@ -94,8 +94,8 @@ function getInterpretation(score) {
   }
   return {
     couleur: 'var(--accent-red)',
-    bg: 'rgba(112, 47, 58, 0.08)',
-    bordure: 'rgba(112, 47, 58, 0.3)',
+    bg: 'rgba(122, 34, 70, 0.08)',
+    bordure: 'rgba(122, 34, 70, 0.3)',
     icone: 'ti-urgent',
     titre: t('Douleur modérée à sévère'),
     texte: t('Une intervention analgésique rapide est nécessaire. Adapter le plan de gestion de la douleur en fonction de l\'état clinique.'),

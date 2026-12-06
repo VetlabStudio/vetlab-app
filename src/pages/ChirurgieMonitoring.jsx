@@ -2126,11 +2126,11 @@ export default function ChirurgieMonitoring() {
           <div className="popup-overlay" onClick={() => setShowAlertValveAPL(false)}>
             <div className="popup-card" onClick={e => e.stopPropagation()}>
               <div className="popup-header">
-                <span style={{ color: '#702F3A' }}><i className="ti ti-alert-triangle" style={{ marginRight: 6 }} />{t('Attention, valve APL')}</span>
+                <span style={{ color: '#7A2246' }}><i className="ti ti-alert-triangle" style={{ marginRight: 6 }} />{t('Attention, valve APL')}</span>
                 <button className="popup-close" onClick={() => setShowAlertValveAPL(false)}>✕</button>
               </div>
               <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
-                <i className="ti ti-alert-triangle" style={{ fontSize: 44, color: '#702F3A', marginBottom: 12, display: 'block' }}></i>
+                <i className="ti ti-alert-triangle" style={{ fontSize: 44, color: '#7A2246', marginBottom: 12, display: 'block' }}></i>
                 <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>
                   {t('La valve APL n\'est pas cochée comme ouverte.')}
                 </p>

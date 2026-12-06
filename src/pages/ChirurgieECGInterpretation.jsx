@@ -14,7 +14,7 @@ const ETAPES = [
   {
     id: 'rythme',
     icone: 'ti-wave-sine',
-    couleur: '#702F3A',
+    couleur: '#7A2246',
     titre: '2. Rythme',
     items: [
       'Vérifier la régularité des intervalles R-R (distance entre deux complexes QRS).',

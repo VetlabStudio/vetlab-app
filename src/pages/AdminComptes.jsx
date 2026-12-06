@@ -122,7 +122,7 @@ const AMBRE = '#7A500A'
 const TONS = {
   vert: { couleur: VERT, fond: 'rgba(46,125,98,0.08)', bord: 'rgba(46,125,98,0.3)' },
   ambre: { couleur: AMBRE, fond: 'rgba(148,100,31,0.08)', bord: 'rgba(122,80,10,0.3)' },
-  rouge: { couleur: 'var(--accent-red)', fond: 'rgba(168,72,85,0.06)', bord: 'rgba(168,72,85,0.3)' },
+  rouge: { couleur: 'var(--accent-red)', fond: 'rgba(168,50,94,0.06)', bord: 'rgba(168,50,94,0.3)' },
   neutre: { couleur: 'var(--primary)', fond: 'var(--bg-secondary)', bord: 'var(--border)' },
 }
 const STATUTS_STRIPE = {

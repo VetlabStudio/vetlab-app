@@ -12,7 +12,7 @@ import { useState } from 'react'
    ════════════════════════════════════════════════════════════ */
 
 const TONS = {
-  rouge: { background: 'rgba(112,47,58,0.1)', color: 'var(--accent-red)' },
+  rouge: { background: 'rgba(122,34,70,0.1)', color: 'var(--accent-red)' },
   bleu: { background: 'rgba(37,77,86,0.1)', color: 'var(--primary)' },
   neutre: { background: 'var(--bg)', color: 'var(--text-secondary)', boxShadow: 'inset 0 0 0 1px var(--border)' },
 }

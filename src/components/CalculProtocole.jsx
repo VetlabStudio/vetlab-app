@@ -29,7 +29,7 @@ const UNITES_CONC = { 'mg/mL': 1, 'mcg/mL': 0.001 }
 const TAILLES_SERINGUE = [1, 3, 5, 10, 20, 30, 60]
 const MARGE = 1e-9
 const PAR_CATEGORIE = 3
-const COULEURS = ['#5E4BB0', '#2F8C7A', '#C98432', '#A84855', '#3D6FB6', '#7A5C2E']
+const COULEURS = ['#5E4BB0', '#2F8C7A', '#C98432', '#A8325E', '#3D6FB6', '#7A5C2E']
 
 // Nombre net, sans zéros inutiles ni erreurs d'arrondi (0.30000000000000004 → 0.3).
 const net = n => String(Number(n.toPrecision(6)))

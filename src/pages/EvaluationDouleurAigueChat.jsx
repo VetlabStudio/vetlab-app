@@ -69,8 +69,8 @@ function getInterpretation(score) {
   }
   return {
     couleur: 'var(--accent-red)',
-    bg: 'rgba(112, 47, 58, 0.08)',
-    bordure: 'rgba(112, 47, 58, 0.3)',
+    bg: 'rgba(122, 34, 70, 0.08)',
+    bordure: 'rgba(122, 34, 70, 0.3)',
     icone: 'ti-urgent',
     titre: t('Douleur — analgésie requise'),
     texte: t('Le score indique une douleur nécessitant une intervention analgésique.'),
