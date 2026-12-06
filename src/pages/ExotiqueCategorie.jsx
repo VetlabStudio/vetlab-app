@@ -16,5 +16,10 @@ export default function ExotiqueCategorie() {
   if (inconnue) return <Navigate to="/exotiques" replace />
   if (!connue || !slug) return null
   if (!categorie) return <Navigate to={`/exotiques/${espece}/medicaments`} replace />
-  return <DroguesCategorie espece={espece} categorie={categorie} />
+  // La classe donne aux pages des exotiques leur fond vert pâle.
+  return (
+    <div className="exo-section">
+      <DroguesCategorie espece={espece} categorie={categorie} />
+    </div>
+  )
 }

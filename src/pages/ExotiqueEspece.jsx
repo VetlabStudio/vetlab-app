@@ -49,7 +49,7 @@ export default function ExotiqueEspece() {
   const peutAjouter = estEquipe ? (roleEquipe === 'admin' || roleEquipe === 'proprietaire') : estPro
 
   return (
-    <div className="exotique-espece-page">
+    <div className="exotique-espece-page exo-section">
       <div className="exotique-espece-banniere">
         <span className="exotique-espece-pastille">
           <img src={ICONES[espece] || ESPECES_CONFIG[espece].icone} alt="" />

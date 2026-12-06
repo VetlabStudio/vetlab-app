@@ -11,7 +11,7 @@ export default function Exotiques() {
   const navigate = useNavigate()
 
   return (
-    <div className="exotiques-page">
+    <div className="exotiques-page exo-section">
       <p className="exotiques-intro">
         {t("Choisissez l'espèce : les médicaments et les doses s'ajustent à elle.")}
       </p>

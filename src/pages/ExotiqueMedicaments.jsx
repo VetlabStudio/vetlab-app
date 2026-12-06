@@ -75,7 +75,7 @@ export default function ExotiqueMedicaments() {
   if (!connue) return null
 
   return (
-    <div className="page-calculateurs">
+    <div className="page-calculateurs exo-section">
 
       {/* ─── RECHERCHE ─────────────────────────── */}
       <div className="champ" style={{ position: 'relative', zIndex: 10, marginBottom: 8 }}>

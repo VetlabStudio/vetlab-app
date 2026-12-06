@@ -3239,18 +3239,22 @@ input[type="number"] {
 
 .fluido-barre {
   position: fixed;
-  bottom: var(--fluido-nav-h);
+  /* Descend jusqu'en bas de l'écran : la barre de navigation flotte
+     par-dessus, et le contenu se place au-dessus d'elle. */
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
   max-width: 600px;
+  box-sizing: border-box;
+  border-radius: 20px 20px 0 0;
   z-index: 90;
   display: flex;
   align-items: center;
   gap: 10px;
   background: var(--primary-light);
   border: none;
-  padding: 14px 20px;
+  padding: 14px 20px calc(var(--fluido-nav-h) + 12px);
   font-family: var(--font);
   color: var(--font);
   text-align: left;
@@ -8464,18 +8468,22 @@ input[type="number"] {
 
 .examen-barre {
   position: fixed;
-  bottom: var(--examen-nav-h);
+  /* Descend jusqu'en bas de l'écran : la barre de navigation flotte
+     par-dessus, et le contenu se place au-dessus d'elle. */
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
   max-width: 600px;
-  z-index: 110;
+  box-sizing: border-box;
+  border-radius: 20px 20px 0 0;
+  z-index: 95;
   display: flex;
   align-items: center;
   gap: 14px;
   background: var(--primary-light);
-  border-top: 1px solid var(--border);
-  padding: 12px 16px;
+  border-top: none;
+  padding: 12px 16px calc(var(--examen-nav-h) + 12px);
   box-shadow: 0 -4px 16px rgba(33, 48, 88, 0.1);
 }
 
@@ -13390,7 +13398,9 @@ button.perso-etape-num { cursor: pointer; }
 
 .medf-barre {
   position: fixed;
-  bottom: var(--fluido-nav-h);
+  /* Descend jusqu'en bas de l'écran : la barre de navigation flotte
+     par-dessus, et le contenu se place au-dessus d'elle. */
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
   z-index: 90;
@@ -13399,9 +13409,10 @@ button.perso-etape-num { cursor: pointer; }
   gap: 8px;
   width: 100%;
   max-width: 600px;
-  padding: 12px 16px;
+  padding: 12px 16px calc(var(--fluido-nav-h) + 12px);
   background: var(--bg);
   border-top: 1px solid var(--border);
+  border-radius: 20px 20px 0 0;
   box-sizing: border-box;
 }
 

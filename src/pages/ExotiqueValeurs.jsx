@@ -44,7 +44,7 @@ export default function ExotiqueValeurs() {
     : sujets[0].sections.map(sec => ({ cle: sec.titre, titre: texte(sec.titre), lignes: sec.lignes }))
 
   return (
-    <div className="labo-detail-page">
+    <div className="labo-detail-page exo-section">
       <p className="exotique-valeurs-intro">
         {t('Valeurs indicatives : toujours se référer aux intervalles de référence de votre laboratoire.')}
         {sources.length > 0 && <span className="exotique-valeurs-source">{t('Source : {sources}', { sources: sources.map(texte).join(' ; ') })}</span>}
