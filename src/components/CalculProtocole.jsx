@@ -1,7 +1,9 @@
-import { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useState, useEffect, useMemo, useRef, useContext, useSyncExternalStore } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { useProfil } from '../context/ProfilContext'
+import { NavDirectionContext } from '../context/NavigationContext'
 import Tiroir from './Tiroir'
 import SelecteurEspece from './SelecteurEspece'
 import BadgePro from './BadgePro'
@@ -538,31 +540,37 @@ function TiroirAjout({ espece, onChoisir, onManuel, onFermer }) {
   )
 }
 
-/* ─── TIROIR : PROTOCOLES ENREGISTRÉS ──────────────────────── */
-function TiroirProtocoles({ protocoles, espece, estEquipe, onChoisir, onFermer }) {
+/* ─── LISTE DES PROTOCOLES (ACCUEIL DU MODE) ───────────────────
+   Les protocoles de l'espèce, comme des fiches toutes prêtes : on en
+   ouvre une, et le retour ramène ici pour en choisir une autre. */
+function ListeProtocoles({ protocoles, espece, estEquipe, onChoisir }) {
   const [recherche, setRecherche] = useState('')
   const [filtre, setFiltre] = useState('tous')
   const [ouvertes, setOuvertes] = useState(() => new Set())
 
-  const visibles = protocoles.filter(p => p.espece === espece
-    && (filtre === 'tous' || (filtre === 'clinique' ? p.clinique : !p.clinique && !p.exemple))
+  const pourEspece = protocoles.filter(p => p.espece === espece)
+  const visibles = pourEspece.filter(p => (filtre === 'tous' || (filtre === 'clinique' ? p.clinique : !p.clinique && !p.exemple))
     && (!recherche.trim() || correspond(p.nom, recherche) || (p.medicaments || []).some(m => correspond(m.nom || '', recherche))))
   const especeTexte = nomEspece(espece)
 
   return (
-    <Tiroir titre={t('Protocoles pour {espece}', { espece: especeTexte })} onFermer={onFermer} className="proto-tiroir">
-      <div className="proto-recherche">
-        <i className="ti ti-search" aria-hidden="true"></i>
-        <input
-          type="search"
-          value={recherche}
-          onChange={e => setRecherche(e.target.value)}
-          placeholder={t('Rechercher un protocole')}
-          aria-label={t('Rechercher un protocole')}
-        />
-      </div>
+    <section className="proto-accueil" aria-labelledby="proto-liste-titre">
+      <h2 id="proto-liste-titre" className="proto-section-titre">{t('Protocoles pour {espece}', { espece: especeTexte })}</h2>
 
-      {estEquipe && (
+      {pourEspece.length > 5 && (
+        <div className="proto-recherche">
+          <i className="ti ti-search" aria-hidden="true"></i>
+          <input
+            type="search"
+            value={recherche}
+            onChange={e => setRecherche(e.target.value)}
+            placeholder={t('Rechercher un protocole')}
+            aria-label={t('Rechercher un protocole')}
+          />
+        </div>
+      )}
+
+      {estEquipe && pourEspece.length > 0 && (
         <div className="proto-puces" role="radiogroup" aria-label={t('Afficher')}>
           {[['tous', t('Tous')], ['clinique', t('Clinique')], ['miens', t('Les miens')]].map(([id, label]) => (
             <button key={id} type="button" role="radio" aria-checked={filtre === id}
@@ -575,19 +583,21 @@ function TiroirProtocoles({ protocoles, espece, estEquipe, onChoisir, onFermer }
 
       {visibles.length === 0 && (
         <p className="proto-tiroir-info">
-          {recherche.trim() ? t('Aucun protocole trouvé.') : t('Aucun protocole pour {espece}.', { espece: especeTexte })}
+          {recherche.trim() || filtre !== 'tous'
+            ? t('Aucun protocole trouvé.')
+            : t('Aucun protocole pour {espece}. Compose une liste et enregistre-la pour la retrouver ici.', { espece: especeTexte })}
         </p>
       )}
 
-      <div className="proto-res-liste">
-        {CATEGORIES_PROTOCOLE.map(cat => {
-          const groupe = visibles.filter(p => (p.categorie || 'autre') === cat.id)
-          if (!groupe.length) return null
-          const tout = recherche.trim() || ouvertes.has(cat.id)
-          const montres = tout ? groupe : groupe.slice(0, PAR_CATEGORIE)
-          return (
-            <div key={cat.id} className="proto-cat">
-              <p className="proto-groupe">{cat.label} <span>{groupe.length}</span></p>
+      {CATEGORIES_PROTOCOLE.map(cat => {
+        const groupe = visibles.filter(p => (p.categorie || 'autre') === cat.id)
+        if (!groupe.length) return null
+        const tout = recherche.trim() || ouvertes.has(cat.id)
+        const montres = tout ? groupe : groupe.slice(0, PAR_CATEGORIE)
+        return (
+          <div key={cat.id} className="proto-cat">
+            <p className="proto-groupe">{cat.label} <span>{groupe.length}</span></p>
+            <div className="proto-fiches">
               {montres.map(p => (
                 <button key={p.id} type="button" className="proto-ligne" onClick={() => onChoisir(p)}>
                   <span className="proto-ligne-texte">
@@ -601,16 +611,16 @@ function TiroirProtocoles({ protocoles, espece, estEquipe, onChoisir, onFermer }
                   <i className="ti ti-chevron-right" aria-hidden="true"></i>
                 </button>
               ))}
-              {montres.length < groupe.length && (
-                <button type="button" className="proto-voir-plus" onClick={() => setOuvertes(s => new Set(s).add(cat.id))}>
-                  {tn(groupe.length - montres.length, 'Voir {n} autre', 'Voir {n} autres')}
-                </button>
-              )}
             </div>
-          )
-        })}
-      </div>
-    </Tiroir>
+            {montres.length < groupe.length && (
+              <button type="button" className="proto-voir-plus" onClick={() => setOuvertes(s => new Set(s).add(cat.id))}>
+                {tn(groupe.length - montres.length, 'Voir {n} autre', 'Voir {n} autres')}
+              </button>
+            )}
+          </div>
+        )
+      })}
+    </section>
   )
 }
 
@@ -787,24 +797,37 @@ function LignePatient({ poids, onPoids, unitePoids, onUnitePoids, poidsInvalide,
   )
 }
 
-/* ─── MODE PROTOCOLE ───────────────────────────────────────── */
+/* ─── MODE PROTOCOLE ─────────────────────────────────────────
+   Deux écrans, dans l'adresse : la liste des protocoles (accueil) et
+   une fiche (?p=<id>, ou ?p=nouveau pour composer une liste). Ouvrir
+   une fiche ajoute une étape à l'historique : le retour du téléphone
+   ou de l'en-tête ramène à la liste. La fiche quittée reste en
+   brouillon (« Reprendre ») tant qu'on n'en ouvre pas une autre. */
 export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoids, poidsInvalide, poidsKg, espece, onEspece }) {
   const profil = useProfil()
   const { estPro, estEquipe, teamId, roleEquipe } = profil
   const estAdmin = roleEquipe === 'admin' || roleEquipe === 'proprietaire'
   const peutPublier = !!(estEquipe && teamId && estAdmin)
 
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { skipNextRef } = useContext(NavDirectionContext)
+  const ficheId = params.get('p')
+  const enFiche = ficheId !== null
+  // Vrai quand la fiche a été ouverte d'ici : le retour recule alors d'une étape.
+  const pousseeIci = useRef(false)
+
   const [items, setItems] = useState([])
   const [melange, setMelange] = useState(false)
   const [nouvelleCle, setNouvelleCle] = useState(null)
-  const [tiroir, setTiroir] = useState(null) // 'ajout' | 'protocoles' | 'enregistrer' | 'copie' | 'renommer'
+  const [tiroir, setTiroir] = useState(null) // 'ajout' | 'enregistrer' | 'copie' | 'renommer'
   const [protocoles, setProtocoles] = useState(null)
   const [courant, setCourant] = useState(null)
   const [reference, setReference] = useState('')
   const [showProMsg, setShowProMsg] = useState(false)
   const [copie, setCopie] = useState(false)
   const [message, setMessage] = useState('')
-  // Espèce demandée pendant que la liste est verrouillée (en attente de confirmation).
+  // Espèce demandée pendant que la fiche est verrouillée (en attente de confirmation).
   const [changerEspece, setChangerEspece] = useState(null)
   const [intro, setIntro] = useState(() => !introVue(profil.profil?.id))
   const entete = useSyncExternalStore(sansAbonnement, lireEntete, () => null)
@@ -815,17 +838,50 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
     setIntro(false)
   }
 
-  // Changer d'espèce vide la liste : les doses ne valent que pour l'espèce choisie.
-  function viderEtChanger() {
+  /* ─── NAVIGATION : LISTE ↔ FICHE ─────────────────────── */
+  function allerFiche(id, { remplacer = false } = {}) {
+    skipNextRef.current = true
+    if (!remplacer) pousseeIci.current = true
+    setParams({ mode: 'protocole', p: String(id) }, { replace: remplacer })
+  }
+
+  function retourListe() {
+    skipNextRef.current = true
+    if (pousseeIci.current) {
+      pousseeIci.current = false
+      navigate(-1)
+    } else {
+      setParams({ mode: 'protocole' }, { replace: true })
+    }
+  }
+
+  useEffect(() => {
+    if (!enFiche) pousseeIci.current = false
+  }, [enFiche])
+
+  function viderBrouillon() {
     setItems([])
     setMelange(false)
     setCourant(null)
     setReference('')
-    onEspece(changerEspece)
-    setChangerEspece(null)
+    setNouvelleCle(null)
   }
 
-  // Les protocoles se lisent dès l'ouverture : le bouton affiche leur nombre.
+  // Sur la liste, changer d'espèce abandonne le brouillon (ses doses sont pour l'autre espèce).
+  function choisirEspece(e) {
+    if (e !== espece && (items.length > 0 || courant)) viderBrouillon()
+    onEspece(e)
+  }
+
+  // Dans une fiche, changer d'espèce vide la liste et ramène aux protocoles de la nouvelle espèce.
+  function viderEtChanger() {
+    viderBrouillon()
+    onEspece(changerEspece)
+    setChangerEspece(null)
+    retourListe()
+  }
+
+  // Les protocoles se lisent dès l'ouverture du mode.
   useEffect(() => {
     if (!estPro) return
     let actif = true
@@ -843,11 +899,10 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
     minuterieMessage.current = setTimeout(() => setMessage(''), 2500)
   }
 
-  const modifie = courant && signature(items, melange) !== reference
+  const modifie = !!courant && signature(items, melange) !== reference
   const peutModifierCourant = courant && !courant.exemple && (courant.clinique ? peutPublier : true)
   // Les exemples d'Adjuvet d'abord, puis ceux de la personne et de sa clinique.
   const tous = [...PROTOCOLES_EXEMPLES, ...(protocoles || [])]
-  const nbPourEspece = tous.filter(p => p.espece === espece).length
 
   function majItem(cle, changements) {
     setItems(liste => liste.map(i => (i.cle === cle ? { ...i, ...changements } : i)))
@@ -860,7 +915,8 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
     setTiroir(null)
   }
 
-  async function ouvrirProtocole(p) {
+  // Met le protocole à l'écran (sans toucher à l'adresse).
+  async function chargerProtocole(p) {
     let medicaments = p.medicaments || []
     if (p.exemple) {
       // L'exemple prend la plage, les voies et la concentration de la fiche du même nom.
@@ -892,10 +948,38 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
     setTiroir(null)
   }
 
-  function fermerProtocole() {
-    setCourant(null)
-    setReference('')
+  async function ouvrirProtocole(p) {
+    // Le brouillon de ce même protocole est repris tel quel ; un autre le remplace.
+    if (!(courant && courant.id === p.id)) await chargerProtocole(p)
+    allerFiche(p.id)
   }
+
+  function reprendre() {
+    allerFiche(courant ? courant.id : 'nouveau')
+  }
+
+  function composer() {
+    viderBrouillon()
+    allerFiche('nouveau')
+    setTiroir('ajout')
+  }
+
+  /* Adresse ouverte directement (rechargement, retour en avant) :
+     on remet à l'écran le protocole qu'elle nomme, dès qu'il est connu. */
+  useEffect(() => {
+    if (!ficheId || ficheId === 'nouveau') return
+    if (courant && String(courant.id) === ficheId) return
+    const p = [...PROTOCOLES_EXEMPLES, ...(protocoles || [])].find(x => String(x.id) === ficheId)
+    let actif = true
+    if (p) {
+      // Après le rendu : l'effet ne fait que lancer le chargement.
+      Promise.resolve().then(() => { if (actif) chargerProtocole(p) })
+    } else if (protocoles !== null || !estPro) {
+      setParams({ mode: 'protocole' }, { replace: true })
+    }
+    return () => { actif = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ficheId, protocoles])
 
   function apresEnregistrement(ligne) {
     setProtocoles(liste => [...(liste || []).filter(p => p.id !== ligne.id), ligne].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')))
@@ -903,6 +987,7 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
     setMelange(!!ligne.melange)
     setReference(signature(ligne.medicaments || [], ligne.melange))
     setTiroir(null)
+    if (String(ligne.id) !== ficheId) allerFiche(ligne.id, { remplacer: true })
     annoncer(t('Protocole enregistré'))
   }
 
@@ -916,12 +1001,13 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
     }
   }
 
-  // Les médicaments restent à l'écran : seul le protocole enregistré disparaît.
+  // Supprimé : retour à la liste, sans brouillon.
   async function supprimer() {
     await supprimerProtocoleCalcul(courant.id)
     setProtocoles(liste => (liste || []).filter(p => p.id !== courant.id))
-    fermerProtocole()
+    viderBrouillon()
     setTiroir(null)
+    retourListe()
     annoncer(t('Protocole supprimé'))
   }
 
@@ -962,7 +1048,7 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
 
   /* Barre des changements non enregistrés : posée au-dessus de la
      navigation du bas, dont la hauteur varie selon l'appareil. */
-  const barreModif = !!(courant && modifie)
+  const barreModif = enFiche && modifie
   useEffect(() => {
     if (!barreModif) return
     const nav = document.querySelector('.bottom-nav-v2, .bottom-nav')
@@ -973,6 +1059,8 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
     observateur.observe(nav)
     return () => observateur.disconnect()
   }, [barreModif])
+
+  const brouillon = items.length > 0 || !!courant
 
   return (
     <div className={`proto ${barreModif ? 'proto--barre' : ''}`}>
@@ -985,7 +1073,13 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
       )}
       {intro && <PopupIntro onFermer={fermerIntro} />}
 
-      {/* Dès le premier médicament, l'espèce est fixée : les doses ne valent que pour elle. */}
+      {enFiche && (
+        <button type="button" className="proto-retour" onClick={retourListe}>
+          <i className="ti ti-chevron-left" aria-hidden="true"></i>{t('Protocoles')}
+        </button>
+      )}
+
+      {/* Dans une fiche, dès le premier médicament, l'espèce est fixée : les doses ne valent que pour elle. */}
       <LignePatient
         poids={poids}
         onPoids={onPoids}
@@ -994,11 +1088,11 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
         poidsInvalide={poidsInvalide}
         poidsKg={poidsKg}
         espece={espece}
-        onEspece={onEspece}
-        verrouille={items.length > 0 || !!courant}
+        onEspece={choisirEspece}
+        verrouille={enFiche && brouillon}
         onDemanderEspece={setChangerEspece}
       />
-      {changerEspece && (
+      {enFiche && changerEspece && (
         <div className="proto-confirmer" role="alertdialog" aria-label={t('Changer d\'espèce')}>
           <p>{t('Pour changer d\'espèce, vide la liste : ces doses sont pour {espece}.', { espece: nomEspece(espece) })}</p>
           <div>
@@ -1008,105 +1102,115 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
         </div>
       )}
 
-      {courant ? (
-        <div className="proto-courant">
-          <span className="proto-courant-icone"><i className="ti ti-clipboard-list" aria-hidden="true"></i></span>
-          <span className="proto-courant-texte">
-            <b>{courant.nom}</b>
-            <span>
-              {CATEGORIES_PROTOCOLE.find(c => c.id === courant.categorie)?.label || t('Autre')}
-              {courant.exemple ? ` · ${t('Exemple Adjuvet')}` : ''}
-              {courant.clinique && estEquipe ? ` · ${t('Clinique')}` : ''}
-              {modifie ? ` · ${t('modifié')}` : ''}
-            </span>
-          </span>
-          {peutModifierCourant && (
-            <button type="button" className="proto-courant-fermer" onClick={() => setTiroir('renommer')} aria-label={t('Modifier le protocole')}>
-              <i className="ti ti-pencil" aria-hidden="true"></i>
+      {!enFiche ? (
+        /* ═══ ACCUEIL : BROUILLON, NOUVELLE LISTE, PROTOCOLES ═══ */
+        <>
+          {brouillon && (
+            <button type="button" className="proto-courant proto-reprendre" onClick={reprendre}>
+              <span className="proto-courant-icone"><i className="ti ti-arrow-back-up" aria-hidden="true"></i></span>
+              <span className="proto-courant-texte">
+                <b>{courant ? t('Reprendre : {nom}', { nom: courant.nom }) : t('Reprendre ta liste')}</b>
+                <span>
+                  {tn(items.length, '{n} médicament', '{n} médicaments')}
+                  {modifie ? ` · ${t('modifié')}` : ''}
+                </span>
+              </span>
+              <i className="ti ti-chevron-right" aria-hidden="true"></i>
             </button>
           )}
-          <button type="button" className="proto-courant-fermer" onClick={fermerProtocole} aria-label={t('Fermer le protocole')}>
-            <i className="ti ti-x" aria-hidden="true"></i>
+          <button type="button" className="proto-ajouter" onClick={composer}>
+            <i className="ti ti-plus" aria-hidden="true"></i>{t('Composer une nouvelle liste')}
           </button>
-        </div>
+          <ListeProtocoles protocoles={tous} espece={espece} estEquipe={estEquipe} onChoisir={ouvrirProtocole} />
+        </>
       ) : (
-        <button type="button" className="proto-partir" onClick={() => setTiroir('protocoles')}>
-          <span className="proto-partir-icone"><i className="ti ti-clipboard-list" aria-hidden="true"></i></span>
-          <span className="proto-partir-texte">
-            <b>{t('Partir d\'un protocole')}</b>
-            <span>
-              {nbPourEspece
-                ? tn(nbPourEspece, '{n} protocole pour {espece}', '{n} protocoles pour {espece}', { espece: espece === 'chat' ? t('le chat') : t('le chien') })
-                : t('Aucun encore : enregistre ta première liste')}
-            </span>
-          </span>
-          <i className="ti ti-chevron-right" aria-hidden="true"></i>
-        </button>
-      )}
-
-      {courant?.note && <p className="proto-note">{courant.note}</p>}
-
-      {items.length > 0 && (
-        <div className="proto-liste">
-          {items.map((item, i) => (
-            <CarteMedicament
-              key={item.cle}
-              item={item}
-              index={i}
-              espece={espece}
-              seringues={melange && items.length > 1
-                ? Array.from({ length: Math.min(Math.max(0, ...seringuesUtilisees(items)) + 1, MAX_SERINGUES) }, (_, k) => k + 1)
-                : null}
-              poidsKg={poidsKg}
-              onChange={c => majItem(item.cle, c)}
-              onRetirer={() => setItems(liste => liste.filter(x => x.cle !== item.cle))}
-              autoFocusNom={item.cle === nouvelleCle}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Mélange : optionnel, et chaque médicament peut rester à part. */}
-      {items.length > 1 && (
-        <div className="proto-melange">
-          <div className="proto-melange-ligne">
-            <span id="proto-melange-label">{t('Mélanger des médicaments')}</span>
-            <button type="button" role="switch" aria-checked={melange} aria-labelledby="proto-melange-label"
-              className={`interrupteur ${melange ? 'actif' : ''}`} onClick={() => setMelange(m => !m)}>
-              <span></span>
-            </button>
-          </div>
-          {melange && (
-            <p className="proto-melange-avert">
-              <i className="ti ti-alert-triangle" aria-hidden="true"></i>
-              {t('Vérifie la compatibilité avant de mélanger : certains médicaments ne vont pas dans la même seringue. Sur chaque carte, choisis la seringue du médicament ou laisse-le à part.')}
-            </p>
+        /* ═══ FICHE ═══ */
+        <>
+          {courant && (
+            <div className="proto-courant">
+              <span className="proto-courant-icone"><i className="ti ti-clipboard-list" aria-hidden="true"></i></span>
+              <span className="proto-courant-texte">
+                <b>{courant.nom}</b>
+                <span>
+                  {CATEGORIES_PROTOCOLE.find(c => c.id === courant.categorie)?.label || t('Autre')}
+                  {courant.exemple ? ` · ${t('Exemple Adjuvet')}` : ''}
+                  {courant.clinique && estEquipe ? ` · ${t('Clinique')}` : ''}
+                  {modifie ? ` · ${t('modifié')}` : ''}
+                </span>
+              </span>
+              {peutModifierCourant && (
+                <button type="button" className="proto-courant-fermer" onClick={() => setTiroir('renommer')} aria-label={t('Modifier le protocole')}>
+                  <i className="ti ti-pencil" aria-hidden="true"></i>
+                </button>
+              )}
+            </div>
           )}
-          {melange && <TotauxMelanges items={items} poidsKg={poidsKg} />}
-        </div>
-      )}
 
-      <button type="button" className="proto-ajouter" onClick={() => setTiroir('ajout')}>
-        <i className="ti ti-plus" aria-hidden="true"></i>{t('Ajouter un médicament')}
-      </button>
+          {courant?.note && <p className="proto-note">{courant.note}</p>}
 
-      {items.length > 0 && (
-        <div className="proto-actions">
-          {!courant && (
-            <button type="button" className="proto-action" onClick={() => ouvrirTiroirPro('enregistrer')}>
-              <i className="ti ti-device-floppy" aria-hidden="true"></i>{t('Enregistrer')}<BadgePro enLigne />
-            </button>
+          {items.length > 0 && (
+            <div className="proto-liste">
+              {items.map((item, i) => (
+                <CarteMedicament
+                  key={item.cle}
+                  item={item}
+                  index={i}
+                  espece={espece}
+                  seringues={melange && items.length > 1
+                    ? Array.from({ length: Math.min(Math.max(0, ...seringuesUtilisees(items)) + 1, MAX_SERINGUES) }, (_, k) => k + 1)
+                    : null}
+                  poidsKg={poidsKg}
+                  onChange={c => majItem(item.cle, c)}
+                  onRetirer={() => setItems(liste => liste.filter(x => x.cle !== item.cle))}
+                  autoFocusNom={item.cle === nouvelleCle}
+                />
+              ))}
+            </div>
           )}
-          {courant && !(modifie && !peutModifierCourant) && (
-            <button type="button" className="proto-action" onClick={() => ouvrirTiroirPro('copie')}>
-              <i className="ti ti-copy-plus" aria-hidden="true"></i>{t('Enregistrer une copie')}<BadgePro enLigne />
-            </button>
+
+          {/* Mélange : optionnel, et chaque médicament peut rester à part. */}
+          {items.length > 1 && (
+            <div className="proto-melange">
+              <div className="proto-melange-ligne">
+                <span id="proto-melange-label">{t('Mélanger des médicaments')}</span>
+                <button type="button" role="switch" aria-checked={melange} aria-labelledby="proto-melange-label"
+                  className={`interrupteur ${melange ? 'actif' : ''}`} onClick={() => setMelange(m => !m)}>
+                  <span></span>
+                </button>
+              </div>
+              {melange && (
+                <p className="proto-melange-avert">
+                  <i className="ti ti-alert-triangle" aria-hidden="true"></i>
+                  {t('Vérifie la compatibilité avant de mélanger : certains médicaments ne vont pas dans la même seringue. Sur chaque carte, choisis la seringue du médicament ou laisse-le à part.')}
+                </p>
+              )}
+              {melange && <TotauxMelanges items={items} poidsKg={poidsKg} />}
+            </div>
           )}
-          <button type="button" className="proto-action" onClick={copierPourDossier}>
-            <i className={`ti ${copie ? 'ti-check' : 'ti-copy'}`} aria-hidden="true"></i>
-            {copie ? t('Copié') : t('Copier pour le dossier')}
+
+          <button type="button" className="proto-ajouter" onClick={() => setTiroir('ajout')}>
+            <i className="ti ti-plus" aria-hidden="true"></i>{t('Ajouter un médicament')}
           </button>
-        </div>
+
+          {items.length > 0 && (
+            <div className="proto-actions">
+              {!courant && (
+                <button type="button" className="proto-action" onClick={() => ouvrirTiroirPro('enregistrer')}>
+                  <i className="ti ti-device-floppy" aria-hidden="true"></i>{t('Enregistrer')}<BadgePro enLigne />
+                </button>
+              )}
+              {courant && !(modifie && !peutModifierCourant) && (
+                <button type="button" className="proto-action" onClick={() => ouvrirTiroirPro('copie')}>
+                  <i className="ti ti-copy-plus" aria-hidden="true"></i>{t('Enregistrer une copie')}<BadgePro enLigne />
+                </button>
+              )}
+              <button type="button" className="proto-action" onClick={copierPourDossier}>
+                <i className={`ti ${copie ? 'ti-check' : 'ti-copy'}`} aria-hidden="true"></i>
+                {copie ? t('Copié') : t('Copier pour le dossier')}
+              </button>
+            </div>
+          )}
+        </>
       )}
 
       {message && <p className="proto-message" role="status">{message}</p>}
@@ -1138,15 +1242,6 @@ export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoi
           espece={espece}
           onChoisir={m => ajouter(itemDepuisFiche(m))}
           onManuel={() => ajouter(itemManuel())}
-          onFermer={() => setTiroir(null)}
-        />
-      )}
-      {tiroir === 'protocoles' && (
-        <TiroirProtocoles
-          protocoles={tous}
-          espece={espece}
-          estEquipe={estEquipe}
-          onChoisir={ouvrirProtocole}
           onFermer={() => setTiroir(null)}
         />
       )}

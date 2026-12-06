@@ -17962,3 +17962,36 @@ button.perso-etape-num { cursor: pointer; }
 }
 .proto-seringue-choix > span { font-size: 13.5px; font-weight: 600; color: var(--primary); }
 .proto-seringue-choix .proto-puce { min-width: 36px; }
+
+/* Mode protocole : liste des protocoles (accueil) et retour depuis une fiche */
+.proto-retour {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: -4px 0 -6px -4px;
+  padding: 4px 6px 4px 0;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--violet-action);
+  cursor: pointer;
+}
+.proto-retour .ti { font-size: 20px; }
+.proto-accueil { display: flex; flex-direction: column; gap: 10px; }
+.proto-section-titre { margin: 6px 0 0; font-size: 17px; font-weight: 700; color: var(--primary); }
+.proto-accueil .proto-groupe { margin: 4px 0 6px; }
+.proto-fiches {
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-card);
+}
+.proto-fiches .proto-ligne { padding: 12px 0; }
+.proto-fiches .proto-ligne:last-child { border-bottom: none; }
+.proto-reprendre { cursor: pointer; }
+.proto-reprendre > .ti { font-size: 20px; color: var(--text-hint); }
