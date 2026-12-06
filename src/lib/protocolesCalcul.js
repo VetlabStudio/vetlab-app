@@ -34,11 +34,11 @@ export const PROTOCOLES_EXEMPLES = [
     medicaments: [
       {
         nom: 'Dexmédétomidine', poso: '5', unite_dose: 'mcg/kg', unite_fiche: 'mcg/kg',
-        dose_min: 2, dose_max: 10, concentration: '0.5', unite_concentration: 'mg/mL', voie: 'IM', voies: ['IM', 'IV'],
+        dose_min: 2, dose_max: 10, concentration: '0.5', unite_concentration: 'mg/mL', voie: 'IM', voies: ['IM', 'IV'], seringue: 1,
       },
       {
         nom: 'Hydromorphone', poso: '0.1', unite_dose: 'mg/kg', unite_fiche: 'mg/kg',
-        dose_min: 0.05, dose_max: 0.2, concentration: '2', unite_concentration: 'mg/mL', voie: 'IM', voies: ['IM', 'IV', 'SC'],
+        dose_min: 0.05, dose_max: 0.2, concentration: '2', unite_concentration: 'mg/mL', voie: 'IM', voies: ['IM', 'IV', 'SC'], seringue: 1,
       },
     ],
   },
@@ -49,12 +49,14 @@ export const PROTOCOLES_EXEMPLES = [
 const CHAMPS_MEDICAMENT = [
   'medicament_id', 'custom_id', 'nom', 'poso', 'unite_dose', 'unite_fiche',
   'dose_min', 'dose_max', 'concentration', 'unite_concentration', 'voie', 'voies',
+  // Numéro de la seringue partagée (1, 2, 3) quand le protocole a des mélanges ; absent : à part.
+  'seringue',
 ]
 
 export function versProtocole(items) {
   return items.map(item => {
     const copie = {}
-    for (const c of CHAMPS_MEDICAMENT) if (item[c] !== undefined && item[c] !== null && item[c] !== '') copie[c] = item[c]
+    for (const c of CHAMPS_MEDICAMENT) if (item[c] !== undefined && item[c] !== null && item[c] !== '' && item[c] !== false) copie[c] = item[c]
     return copie
   })
 }
@@ -81,8 +83,9 @@ export async function chargerProtocolesCalcul({ estEquipe, teamId }) {
 
 /* Nouveau protocole, ou mise à jour si `id` est donné. Retourne la ligne. */
 export async function enregistrerProtocoleCalcul({ id, nom, categorie, espece, melange, items, clinique, teamId }) {
-  // Sans `items` (renommer), les médicaments enregistrés restent tels quels.
-  const champs = { nom: nom.trim(), categorie, espece, melange: !!melange }
+  // Sans `items` (renommer), les médicaments et le mélange enregistrés restent tels quels.
+  const champs = { nom: nom.trim(), categorie, espece }
+  if (melange !== undefined) champs.melange = !!melange
   if (items) champs.medicaments = versProtocole(items)
   const requete = id
     ? supabase.from('protocoles_calcul').update(champs).eq('id', id)

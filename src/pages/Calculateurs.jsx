@@ -173,10 +173,18 @@ export default function Calculateurs() {
   if (modeProtocole) {
     return (
       <div className="page-calculateurs">
-        <LienFavoris />
         <div className="calc-form">
           {bascule}
-          <CalculProtocole poidsKg={kgPourProtocole} espece={espece} onEspece={setEspece} champPoids={champPoids} />
+          <CalculProtocole
+            poids={poids}
+            onPoids={setPoids}
+            unitePoids={unitePoids}
+            onUnitePoids={setUnitePoids}
+            poidsInvalide={invalide(poids, poidsSaisi)}
+            poidsKg={kgPourProtocole}
+            espece={espece}
+            onEspece={setEspece}
+          />
           <div className="calc-avertissement">
             <i className="ti ti-alert-circle"></i>
             {t('Valide toujours le dosage avec un vétérinaire avant d\'administrer un médicament. Ce calculateur est un outil d\'aide, votre jugement clinique prime en tout temps.')}
@@ -188,10 +196,11 @@ export default function Calculateurs() {
 
   return (
     <div className="page-calculateurs">
-      <LienFavoris />
-
       <div className="calc-form">
         {bascule}
+
+        {/* Favoris : propres au mode Un médicament */}
+        <LienFavoris />
 
         {/* Poids */}
         {champPoids}

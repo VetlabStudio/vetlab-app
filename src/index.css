@@ -17375,6 +17375,7 @@ button.perso-etape-num { cursor: pointer; }
    Un poids, plusieurs médicaments. Blanc pour ce qu'on remplit,
    lavande pour ce qu'on consulte ou choisit, marine pour l'action
    principale, texte violet pour les actions secondaires. */
+.calc-form > .lien-favoris { margin-bottom: 0; }
 .calc-form > .selecteur-segments,
 .proto,
 .proto > .selecteur-segments { width: 100%; }
@@ -17861,27 +17862,11 @@ button.perso-etape-num { cursor: pointer; }
 .proto-pastille { width: 10px; height: 10px; flex-shrink: 0; border-radius: 3px; }
 .proto-total .proto-vol { padding-top: 0; }
 
-/* Mode protocole : espèce fixée dès le premier médicament */
-.proto-espece {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px 8px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--bg-card);
-}
-.proto-espece img {
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  padding: 5px;
-  border-radius: 50%;
-  background: var(--accent-light);
-}
-.proto-espece-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.proto-espece-texte b { font-size: 15px; font-weight: 700; color: var(--primary); }
-.proto-espece-texte span { font-size: 13px; color: var(--text-hint); }
+/* Mode protocole : espèce fixée (cadenas dans le sélecteur) */
+.proto-espece-fixe { display: inline-flex; align-items: center; gap: 2px; }
+.proto-espece-fixe .ti { font-size: 12px; opacity: 0.85; }
+.fluido-espece .segment:has(.proto-espece-fixe) { padding-inline: 6px; text-overflow: clip; }
+.proto > .fluido-patient { margin: 0; }
 .proto-med-espece { width: 20px; height: 20px; flex-shrink: 0; opacity: 0.85; }
 
 /* Mode protocole : explication à la première visite */
@@ -17904,3 +17889,76 @@ button.perso-etape-num { cursor: pointer; }
   font-size: 18px;
   color: var(--violet-action);
 }
+
+/* Mode protocole : changements non enregistrés, au-dessus de la navigation */
+.proto--barre { padding-bottom: 84px; }
+.proto-barre-modif {
+  position: fixed;
+  bottom: calc(var(--fluido-nav-h) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 568px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 16px;
+  background: var(--primary);
+  box-shadow: 0 6px 20px rgba(33, 48, 88, 0.25);
+  color: white;
+}
+.proto-barre-modif-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.proto-barre-modif-texte b { font-size: 14px; font-weight: 700; }
+.proto-barre-modif-texte span { font-size: 12.5px; line-height: 1.35; opacity: 0.85; }
+.proto-barre-modif-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: white;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+/* Mode protocole : mélange optionnel dans une même seringue */
+.proto-melange {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-card);
+}
+.proto-melange-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.proto-melange-ligne > span { font-size: 15px; font-weight: 700; color: var(--primary); }
+.proto-melange-avert {
+  display: flex;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #fff3cd;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #7a4f00;
+}
+.proto-melange-avert .ti { flex-shrink: 0; font-size: 16px; margin-top: 1px; color: var(--accent-gold); }
+.proto-melange .proto-total { margin: 0 -4px -2px; }
+.proto-seringue-choix {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+.proto-seringue-choix > span { font-size: 13.5px; font-weight: 600; color: var(--primary); }
+.proto-seringue-choix .proto-puce { min-width: 36px; }

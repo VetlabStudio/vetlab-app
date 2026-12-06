@@ -33,6 +33,8 @@ const COULEURS = ['#5E4BB0', '#2F8C7A', '#C98432', '#A84855', '#3D6FB6', '#7A5C2
 const net = n => String(Number(n.toPrecision(6)))
 const affiche = n => decimal(net(n))
 const cleUnique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+// État enregistrable d'une liste : sert à savoir si le protocole ouvert a été modifié.
+const signature = (items, melange) => JSON.stringify({ melange: !!melange, items: versProtocole(items) })
 
 // « Intramusculaire (IM) » → « IM » ; les voies sans abréviation gardent leur nom.
 const abregerVoie = v => v.match(/\(([A-Z]+)\)/)?.[1] || t(v)
@@ -56,7 +58,7 @@ function PopupIntro({ onFermer }) {
   const points = [
     ['ti-scale', t('Un seul poids'), t('Choisis l\'espèce et entre le poids du patient une fois. Toutes les cartes se calculent avec ce poids.')],
     ['ti-pill', t('Les doses de la fiche'), t('Chaque médicament reprend la posologie et la concentration de sa fiche pour l\'espèce choisie. Tu peux changer la dose : la barre montre la plage recommandée et t\'avertit si tu en sors.')],
-    ['ti-vaccine', t('La bonne seringue'), t('Chaque carte donne le volume et la seringue à prendre. Si tout va dans la même seringue, le volume total s\'affiche.')],
+    ['ti-vaccine', t('La bonne seringue'), t('Chaque carte donne le volume et la seringue à prendre. Si des médicaments se mélangent, place-les dans une même seringue : le volume de chaque mélange s\'affiche.')],
     ['ti-clipboard-list', t('Tes protocoles'), t('Enregistre une liste pour la reprendre au prochain patient, ou pour toute la clinique avec le forfait Équipe.')],
     ['ti-shield-check', t('Une espèce par liste'), t('Les doses d\'une liste valent pour une seule espèce. Pour en changer, il faut vider la liste. Le poids n\'est jamais enregistré.')],
   ]
@@ -199,14 +201,14 @@ function Seringue({ volume, taille, couleur }) {
 }
 
 /* Mélange : une seule seringue, une couleur par médicament, dans l'ordre des cartes. */
-function SeringueMelange({ volumes, taille }) {
+function SeringueMelange({ volumes, couleurs, taille }) {
   const x0 = 22
   const x1 = 100
   const largeurs = volumes.map(v => ((x1 - x0) * v) / taille)
   // Début de chaque segment : la somme des largeurs avant lui.
   const debuts = largeurs.map((_, i) => x0 + 1 + largeurs.slice(0, i).reduce((a, l) => a + l, 0))
   const parts = largeurs.map((l, i) => (
-    <rect key={i} x={debuts[i]} y="6.2" width={Math.max(l, 0.8)} height="13.6" fill={COULEURS[i % COULEURS.length]} opacity=".85" />
+    <rect key={i} x={debuts[i]} y="6.2" width={Math.max(l, 0.8)} height="13.6" fill={couleurs[i]} opacity=".85" />
   ))
   const plein = Math.min(x0 + 1 + largeurs.reduce((a, l) => a + l, 0), x1)
   return (
@@ -222,32 +224,52 @@ function SeringueMelange({ volumes, taille }) {
   )
 }
 
-function TotalMelange({ items, poidsKg }) {
-  const volumes = items.map(i => calculer(i, poidsKg).volume)
-  if (items.length < 2 || volumes.some(v => v === null)) return null
-  const total = volumes.reduce((a, b) => a + b, 0)
-  const taille = TAILLES_SERINGUE.find(s => total <= s + MARGE)
-  return (
-    <div className="proto-total" aria-live="polite">
-      <div className="proto-total-texte">
-        <span className="proto-total-titre"><i className="ti ti-arrows-join" aria-hidden="true"></i>{t('Dans la même seringue')}</span>
-        <span className="proto-total-legende">
-          {items.map((i, n) => (
-            <span key={i.cle}><span className="proto-pastille" style={{ background: COULEURS[n % COULEURS.length] }}></span>{i.nom || t('Sans nom')}</span>
-          ))}
-        </span>
+/* Seringues partagées : numéros utilisés par les cartes, dans l'ordre. */
+const MAX_SERINGUES = 3
+const seringuesUtilisees = items => [...new Set(items.map(i => i.seringue).filter(Boolean))].sort((a, b) => a - b)
+
+/* Volume de chaque mélange (au moins deux médicaments dans la même
+   seringue) ; les couleurs suivent celles des cartes. */
+function TotauxMelanges({ items, poidsKg }) {
+  const groupes = seringuesUtilisees(items)
+    .map(n => ({ n, dedans: items.map((item, i) => ({ item, i })).filter(({ item }) => item.seringue === n) }))
+    .filter(g => g.dedans.length > 1)
+  if (!groupes.length) {
+    return <p className="proto-tiroir-info">{t('Sur chaque carte, choisis la seringue du médicament. Une seringue partagée par au moins deux médicaments affiche le volume du mélange.')}</p>
+  }
+  return groupes.map(({ n, dedans }) => {
+    const volumes = dedans.map(({ item }) => calculer(item, poidsKg).volume)
+    const complet = volumes.every(v => v !== null)
+    const total = complet ? volumes.reduce((a, b) => a + b, 0) : null
+    const taille = complet ? TAILLES_SERINGUE.find(s => total <= s + MARGE) : null
+    return (
+      <div key={n} className="proto-total" aria-live="polite">
+        <div className="proto-total-texte">
+          <span className="proto-total-titre">{t('Seringue {n}', { n })}</span>
+          <span className="proto-total-legende">
+            {dedans.map(({ item, i }) => (
+              <span key={item.cle}><span className="proto-pastille" style={{ background: COULEURS[i % COULEURS.length] }}></span>{item.nom || t('Sans nom')}</span>
+            ))}
+          </span>
+        </div>
+        <div className="proto-vol">
+          {taille && <SeringueMelange volumes={volumes} couleurs={dedans.map(({ i }) => COULEURS[i % COULEURS.length])} taille={taille} />}
+          {complet ? (
+            <>
+              <span className="proto-vol-texte"><b>{texteVolume(total)}</b> mL</span>
+              <span className="proto-vol-taille">{taille ? t('seringue de {n} mL', { n: taille }) : t('plus de 60 mL')}</span>
+            </>
+          ) : (
+            <span className="proto-vol-texte proto-vol-texte--vide"><b>?</b> mL</span>
+          )}
+        </div>
       </div>
-      <div className="proto-vol">
-        {taille && <SeringueMelange volumes={volumes} taille={taille} />}
-        <span className="proto-vol-texte"><b>{texteVolume(total)}</b> mL</span>
-        <span className="proto-vol-taille">{taille ? t('seringue de {n} mL', { n: taille }) : t('plus de 60 mL')}</span>
-      </div>
-    </div>
-  )
+    )
+  })
 }
 
 /* ─── CARTE D'UN MÉDICAMENT ────────────────────────────────── */
-function CarteMedicament({ item, index, espece, poidsKg, onChange, onRetirer, autoFocusNom }) {
+function CarteMedicament({ item, index, espece, seringues, poidsKg, onChange, onRetirer, autoFocusNom }) {
   const r = calculer(item, poidsKg)
   const couleur = COULEURS[index % COULEURS.length]
   const poso = lireNombrePositif(item.poso)
@@ -403,6 +425,26 @@ function CarteMedicament({ item, index, espece, poidsKg, onChange, onRetirer, au
               : 'Au-dessus de la plage de la fiche ({min} à {max} {unite}). À confirmer avec le vétérinaire responsable.',
             { min: affiche(r.min), max: affiche(r.max), unite: item.unite_dose })}
           </span>
+        </div>
+      )}
+
+      {/* Mélanges : la seringue de ce médicament, ou à part (par défaut). */}
+      {seringues && (
+        <div className="proto-seringue-choix">
+          <span id={`ser-${item.cle}`}>{t('Seringue')}</span>
+          <div className="proto-puces" role="radiogroup" aria-labelledby={`ser-${item.cle}`}>
+            <button type="button" role="radio" aria-checked={!item.seringue}
+              className={`proto-puce ${!item.seringue ? 'actif' : ''}`} onClick={() => onChange({ seringue: null })}>
+              {t('À part')}
+            </button>
+            {seringues.map(n => (
+              <button key={n} type="button" role="radio" aria-checked={item.seringue === n}
+                aria-label={t('Seringue {n}', { n })}
+                className={`proto-puce ${item.seringue === n ? 'actif' : ''}`} onClick={() => onChange({ seringue: n })}>
+                {n}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -573,17 +615,18 @@ function TiroirProtocoles({ protocoles, espece, estEquipe, onChoisir, onFermer }
 }
 
 /* ─── TIROIR : ENREGISTRER ─────────────────────────────────── */
-function TiroirEnregistrer({ items, espece, courant, copie, melangeInitial, peutPublier, onEnregistre, onSupprimer, onFermer }) {
+function TiroirEnregistrer({ items, espece, courant, copie, melange, peutPublier, onEnregistre, onSupprimer, onFermer }) {
   const { teamId } = useProfil()
   const modification = courant && !copie
-  const [nom, setNom] = useState(modification ? courant.nom : (copie && courant ? t('{nom} (copie)', { nom: courant.nom }) : ''))
+  // La copie de l'exemple garde son nom : elle devient « le » protocole de la personne.
+  const nomCopie = courant?.exemple ? courant.nom : t('{nom} (copie)', { nom: courant?.nom })
+  const [nom, setNom] = useState(modification ? courant.nom : (copie && courant ? nomCopie : ''))
   const [categorie, setCategorie] = useState(courant?.categorie || 'premedication')
   // Une copie reste personnelle au départ ; un nouveau protocole d'administrateur va à la clinique.
   const [clinique, setClinique] = useState(modification ? courant.clinique : (peutPublier && !copie))
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState('')
   const [confirmer, setConfirmer] = useState(false)
-  const [melange, setMelange] = useState(!!melangeInitial)
 
   async function supprimer() {
     setEnvoi(true)
@@ -604,7 +647,8 @@ function TiroirEnregistrer({ items, espece, courant, copie, melangeInitial, peut
     try {
       const ligne = await enregistrerProtocoleCalcul({
         // Renommer ne touche pas aux médicaments enregistrés.
-        id: modification ? courant.id : null, nom, categorie, espece, melange: melange && items.length > 1,
+        id: modification ? courant.id : null, nom, categorie, espece,
+        melange: modification ? undefined : melange && items.length > 1,
         items: modification ? undefined : items, clinique, teamId,
       })
       onEnregistre(ligne)
@@ -641,20 +685,6 @@ function TiroirEnregistrer({ items, espece, courant, copie, melangeInitial, peut
           ))}
         </div>
       </div>
-
-      {items.length > 1 && (
-        <div className="champ">
-          <label id="proto-seringue-label">{t('Administration')}</label>
-          <div className="proto-puces" role="radiogroup" aria-labelledby="proto-seringue-label">
-            <button type="button" role="radio" aria-checked={!melange} className={`proto-puce ${!melange ? 'actif' : ''}`} onClick={() => setMelange(false)}>
-              {t('Seringues séparées')}
-            </button>
-            <button type="button" role="radio" aria-checked={melange} className={`proto-puce ${melange ? 'actif' : ''}`} onClick={() => setMelange(true)}>
-              {t('Même seringue')}
-            </button>
-          </div>
-        </div>
-      )}
 
       {peutPublier && !modification && (
         <div className="champ">
@@ -704,8 +734,61 @@ function TiroirEnregistrer({ items, espece, courant, copie, melangeInitial, peut
   )
 }
 
+/* ─── PATIENT : ESPÈCE ET POIDS SUR UNE LIGNE ──────────────────
+   Même carte que la Fluidothérapie. Dès le premier médicament,
+   l'espèce est fixée (cadenas) : toucher l'autre espèce demande de
+   vider la liste avant de changer. */
+function LignePatient({ poids, onPoids, unitePoids, onUnitePoids, poidsInvalide, poidsKg, espece, onEspece, verrouille, onDemanderEspece }) {
+  const options = ['chien', 'chat'].map(e => {
+    const nom = e === 'chat' ? t('Chat') : t('Chien')
+    return {
+      id: e,
+      label: verrouille && e === espece
+        ? <span className="proto-espece-fixe">{nom}<i className="ti ti-lock" aria-label={t('fixée')}></i></span>
+        : nom,
+    }
+  })
+  return (
+    <div className="fluido-carte fluido-patient">
+      <div className="fluido-patient-ligne">
+        <div className="fluido-espece">
+          <SelecteurEspece
+            valeur={espece}
+            options={options}
+            onChange={e => (verrouille ? e !== espece && onDemanderEspece(e) : onEspece(e))}
+          />
+        </div>
+        <div className="fluido-poids-champ">
+          <input
+            id="proto-poids"
+            type="text"
+            inputMode="decimal"
+            value={poids}
+            onChange={e => onPoids(e.target.value.replace(',', '.'))}
+            placeholder={t('Poids')}
+            aria-label={t('Poids de l\'animal')}
+          />
+          <div className="fluido-unites" role="radiogroup" aria-label={t('Unité de poids')}>
+            {['kg', 'lb'].map(u => (
+              <button key={u} type="button" role="radio" aria-checked={unitePoids === u}
+                className={unitePoids === u ? 'actif' : ''} onClick={() => onUnitePoids(u)}>
+                {u}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      {poids === '' && <p className="fluido-note-poids">{t('Entre le poids de l\'animal pour calculer les volumes.')}</p>}
+      {poidsInvalide && <p className="fluido-erreur">{t('Poids invalide, entrez une valeur supérieure à 0.')}</p>}
+      {unitePoids === 'lb' && poidsKg > 0 && (
+        <p className="fluido-poids-kg">{t('Soit {kg} kg', { kg: decimal(poidsKg.toFixed(1)) })}</p>
+      )}
+    </div>
+  )
+}
+
 /* ─── MODE PROTOCOLE ───────────────────────────────────────── */
-export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids }) {
+export default function CalculProtocole({ poids, onPoids, unitePoids, onUnitePoids, poidsInvalide, poidsKg, espece, onEspece }) {
   const profil = useProfil()
   const { estPro, estEquipe, teamId, roleEquipe } = profil
   const estAdmin = roleEquipe === 'admin' || roleEquipe === 'proprietaire'
@@ -721,7 +804,8 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
   const [showProMsg, setShowProMsg] = useState(false)
   const [copie, setCopie] = useState(false)
   const [message, setMessage] = useState('')
-  const [changerEspece, setChangerEspece] = useState(false)
+  // Espèce demandée pendant que la liste est verrouillée (en attente de confirmation).
+  const [changerEspece, setChangerEspece] = useState(null)
   const [intro, setIntro] = useState(() => !introVue(profil.profil?.id))
   const entete = useSyncExternalStore(sansAbonnement, lireEntete, () => null)
   const minuterieMessage = useRef(null)
@@ -737,7 +821,8 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
     setMelange(false)
     setCourant(null)
     setReference('')
-    setChangerEspece(false)
+    onEspece(changerEspece)
+    setChangerEspece(null)
   }
 
   // Les protocoles se lisent dès l'ouverture : le bouton affiche leur nombre.
@@ -758,7 +843,7 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
     minuterieMessage.current = setTimeout(() => setMessage(''), 2500)
   }
 
-  const modifie = courant && JSON.stringify(versProtocole(items)) !== reference
+  const modifie = courant && signature(items, melange) !== reference
   const peutModifierCourant = courant && !courant.exemple && (courant.clinique ? peutPublier : true)
   // Les exemples d'Adjuvet d'abord, puis ceux de la personne et de sa clinique.
   const tous = [...PROTOCOLES_EXEMPLES, ...(protocoles || [])]
@@ -768,6 +853,7 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
     setItems(liste => liste.map(i => (i.cle === cle ? { ...i, ...changements } : i)))
   }
 
+  // Un médicament ajouté arrive toujours à part : on choisit soi-même sa seringue.
   function ajouter(item) {
     setItems(liste => [...liste, item])
     setNouvelleCle(item.manuel ? item.cle : null)
@@ -784,13 +870,16 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
           && (!f.especes?.length || f.especes.includes(p.espece)) && f.unite_dose === m.unite_fiche)
         if (!fiche) return m
         const base = itemDepuisFiche(fiche)
-        return { ...base, poso: m.poso, unite_dose: m.unite_dose, voie: base.voies.includes(m.voie) ? m.voie : base.voie, concentration: base.concentration || m.concentration }
+        return { ...base, poso: m.poso, unite_dose: m.unite_dose, voie: base.voies.includes(m.voie) ? m.voie : base.voie, concentration: base.concentration || m.concentration, seringue: m.seringue }
       })
     }
     const liste = medicaments.map(m => ({
       voies: [], voie: '', unite_dose: 'mg/kg', unite_fiche: m.unite_dose || 'mg/kg', unite_concentration: 'mg/mL',
       dose_min: null, dose_max: null, concentration: '', poso: '',
       ...m,
+      // Ancien format (un seul mélange, case « hors mélange ») : devient la seringue 1.
+      seringue: m.seringue ?? (p.melange && !m.hors_melange ? 1 : null),
+      hors_melange: undefined,
       manuel: !p.exemple && !m.medicament_id && !m.custom_id,
       cle: cleUnique(),
     }))
@@ -798,7 +887,7 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
     setMelange(!!p.melange)
     setNouvelleCle(null)
     setCourant(p)
-    setReference(JSON.stringify(versProtocole(liste)))
+    setReference(signature(liste, p.melange))
     if (p.espece && p.espece !== espece) onEspece(p.espece)
     setTiroir(null)
   }
@@ -812,7 +901,7 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
     setProtocoles(liste => [...(liste || []).filter(p => p.id !== ligne.id), ligne].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')))
     setCourant(ligne)
     setMelange(!!ligne.melange)
-    setReference(JSON.stringify(versProtocole(ligne.medicaments || [])))
+    setReference(signature(ligne.medicaments || [], ligne.melange))
     setTiroir(null)
     annoncer(t('Protocole enregistré'))
   }
@@ -847,6 +936,16 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
       if (r.volume !== null) ligne += ` = ${texteVolume(r.volume)} mL (${decimal(item.concentration)} ${item.unite_concentration})`
       lignes.push(ligne)
     }
+    // Mélanges : quels médicaments vont ensemble, et le volume total de chaque seringue.
+    if (melange) {
+      for (const n of seringuesUtilisees(items)) {
+        const dedans = items.filter(i => i.seringue === n)
+        if (dedans.length < 2) continue
+        const volumes = dedans.map(i => calculer(i, poidsKg).volume)
+        const total = volumes.every(v => v !== null) ? ` = ${texteVolume(volumes.reduce((a, b) => a + b, 0))} mL` : ''
+        lignes.push(`${t('Seringue {n}', { n })} : ${dedans.map(i => i.nom || t('Sans nom')).join(' + ')}${total}`)
+      }
+    }
     try {
       await navigator.clipboard.writeText(lignes.join('\n'))
       setCopie(true)
@@ -861,8 +960,22 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
     setTiroir(nom)
   }
 
+  /* Barre des changements non enregistrés : posée au-dessus de la
+     navigation du bas, dont la hauteur varie selon l'appareil. */
+  const barreModif = !!(courant && modifie)
+  useEffect(() => {
+    if (!barreModif) return
+    const nav = document.querySelector('.bottom-nav-v2, .bottom-nav')
+    if (!nav) return
+    const majHauteur = () => document.documentElement.style.setProperty('--fluido-nav-h', `${nav.offsetHeight}px`)
+    majHauteur()
+    const observateur = new ResizeObserver(majHauteur)
+    observateur.observe(nav)
+    return () => observateur.disconnect()
+  }, [barreModif])
+
   return (
-    <div className="proto">
+    <div className={`proto ${barreModif ? 'proto--barre' : ''}`}>
       {entete && createPortal(
         <button type="button" className="fluido-reset" onClick={() => setIntro(true)}>
           <i className="ti ti-help-circle" aria-hidden="true"></i>
@@ -872,28 +985,24 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
       )}
       {intro && <PopupIntro onFermer={fermerIntro} />}
 
-      {champPoids}
-
       {/* Dès le premier médicament, l'espèce est fixée : les doses ne valent que pour elle. */}
-      {items.length === 0 && !courant ? (
-        <SelecteurEspece valeur={espece} onChange={onEspece} />
-      ) : (
-        <div className="proto-espece">
-          <img src={ICONES_ESPECE[espece]} alt="" />
-          <span className="proto-espece-texte">
-            <b>{espece === 'chat' ? t('Chat') : t('Chien')}</b>
-            <span>{t('Toutes les doses sont pour {espece}.', { espece: nomEspece(espece) })}</span>
-          </span>
-          {!changerEspece && (
-            <button type="button" className="proto-action" onClick={() => setChangerEspece(true)}>{t('Changer')}</button>
-          )}
-        </div>
-      )}
+      <LignePatient
+        poids={poids}
+        onPoids={onPoids}
+        unitePoids={unitePoids}
+        onUnitePoids={onUnitePoids}
+        poidsInvalide={poidsInvalide}
+        poidsKg={poidsKg}
+        espece={espece}
+        onEspece={onEspece}
+        verrouille={items.length > 0 || !!courant}
+        onDemanderEspece={setChangerEspece}
+      />
       {changerEspece && (
         <div className="proto-confirmer" role="alertdialog" aria-label={t('Changer d\'espèce')}>
-          <p>{t('Changer d\'espèce vide la liste de médicaments, parce que leurs doses sont pour {espece}.', { espece: nomEspece(espece) })}</p>
+          <p>{t('Pour changer d\'espèce, vide la liste : ces doses sont pour {espece}.', { espece: nomEspece(espece) })}</p>
           <div>
-            <button type="button" className="proto-action" onClick={() => setChangerEspece(false)}>{t('Annuler')}</button>
+            <button type="button" className="proto-action" onClick={() => setChangerEspece(null)}>{t('Annuler')}</button>
             <button type="button" className="proto-btn-danger" onClick={viderEtChanger}>{t('Vider la liste')}</button>
           </div>
         </div>
@@ -945,6 +1054,9 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
               item={item}
               index={i}
               espece={espece}
+              seringues={melange && items.length > 1
+                ? Array.from({ length: Math.min(Math.max(0, ...seringuesUtilisees(items)) + 1, MAX_SERINGUES) }, (_, k) => k + 1)
+                : null}
               poidsKg={poidsKg}
               onChange={c => majItem(item.cle, c)}
               onRetirer={() => setItems(liste => liste.filter(x => x.cle !== item.cle))}
@@ -954,7 +1066,25 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
         </div>
       )}
 
-      {melange && <TotalMelange items={items} poidsKg={poidsKg} />}
+      {/* Mélange : optionnel, et chaque médicament peut rester à part. */}
+      {items.length > 1 && (
+        <div className="proto-melange">
+          <div className="proto-melange-ligne">
+            <span id="proto-melange-label">{t('Mélanger des médicaments')}</span>
+            <button type="button" role="switch" aria-checked={melange} aria-labelledby="proto-melange-label"
+              className={`interrupteur ${melange ? 'actif' : ''}`} onClick={() => setMelange(m => !m)}>
+              <span></span>
+            </button>
+          </div>
+          {melange && (
+            <p className="proto-melange-avert">
+              <i className="ti ti-alert-triangle" aria-hidden="true"></i>
+              {t('Vérifie la compatibilité avant de mélanger : certains médicaments ne vont pas dans la même seringue. Sur chaque carte, choisis la seringue du médicament ou laisse-le à part.')}
+            </p>
+          )}
+          {melange && <TotauxMelanges items={items} poidsKg={poidsKg} />}
+        </div>
+      )}
 
       <button type="button" className="proto-ajouter" onClick={() => setTiroir('ajout')}>
         <i className="ti ti-plus" aria-hidden="true"></i>{t('Ajouter un médicament')}
@@ -962,17 +1092,12 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
 
       {items.length > 0 && (
         <div className="proto-actions">
-          {courant && modifie && peutModifierCourant && (
-            <button type="button" className="proto-action" onClick={mettreAJour}>
-              <i className="ti ti-device-floppy" aria-hidden="true"></i>{t('Mettre à jour le protocole')}
-            </button>
-          )}
           {!courant && (
             <button type="button" className="proto-action" onClick={() => ouvrirTiroirPro('enregistrer')}>
               <i className="ti ti-device-floppy" aria-hidden="true"></i>{t('Enregistrer')}<BadgePro enLigne />
             </button>
           )}
-          {courant && (
+          {courant && !(modifie && !peutModifierCourant) && (
             <button type="button" className="proto-action" onClick={() => ouvrirTiroirPro('copie')}>
               <i className="ti ti-copy-plus" aria-hidden="true"></i>{t('Enregistrer une copie')}<BadgePro enLigne />
             </button>
@@ -985,6 +1110,28 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
       )}
 
       {message && <p className="proto-message" role="status">{message}</p>}
+
+      {barreModif && (
+        <div className="proto-barre-modif" role="region" aria-label={t('Modifications non enregistrées')}>
+          <span className="proto-barre-modif-texte">
+            <b>{t('Modifications non enregistrées')}</b>
+            {!peutModifierCourant && (
+              <span>
+                {courant.exemple
+                  ? t('L\'exemple ne se modifie pas. Enregistre ta version pour la garder.')
+                  : t('Seuls les administrateurs modifient ce protocole. Enregistre ta version.')}
+              </span>
+            )}
+          </span>
+          {peutModifierCourant ? (
+            <button type="button" className="proto-barre-modif-btn" onClick={mettreAJour}>{t('Mettre à jour')}</button>
+          ) : (
+            <button type="button" className="proto-barre-modif-btn" onClick={() => ouvrirTiroirPro('copie')}>
+              {t('Enregistrer ma version')}<BadgePro enLigne />
+            </button>
+          )}
+        </div>
+      )}
 
       {tiroir === 'ajout' && (
         <TiroirAjout
@@ -1009,7 +1156,7 @@ export default function CalculProtocole({ poidsKg, espece, onEspece, champPoids 
           espece={espece}
           courant={tiroir === 'enregistrer' ? null : courant}
           copie={tiroir === 'copie'}
-          melangeInitial={melange}
+          melange={melange}
           peutPublier={peutPublier}
           onEnregistre={apresEnregistrement}
           onSupprimer={supprimer}
