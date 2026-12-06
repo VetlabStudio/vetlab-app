@@ -4411,7 +4411,7 @@ input[type="number"] {
 
 .rcr-ventil-barre-fill {
   width: 100%;
-  background: var(--violet-fonce);
+  background: var(--primary-light);
   border-radius: var(--radius-lg);
   transition: height 0.05s linear;
 }
@@ -11561,9 +11561,9 @@ summary:focus-visible {
   gap: 6px;
   min-width: 0;
   padding: 12px 6px 10px;
-  /* Tuile mauve pâle, sans bordure ni ombre */
-  background: var(--accent-light);
-  border: none;
+  /* Tuile blanche bordée, sur le fond vert pâle de la section */
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: none;
   font-family: inherit;
@@ -11602,7 +11602,8 @@ summary:focus-visible {
   gap: 14px;
   padding: 14px 16px;
   border-radius: var(--radius-lg);
-  background: var(--accent-light);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
 }
 
 .exotique-espece-pastille {
@@ -11613,7 +11614,8 @@ summary:focus-visible {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: white;
+  /* Pastille vert pâle sur la bannière blanche : la couleur de la section */
+  background: color-mix(in srgb, var(--primary-light) 60%, #FFFFFF);
 }
 
 .exotique-espece-pastille img {
@@ -17879,3 +17881,9 @@ body:has(.outil-page, .fluido-page, .rcr-page) .contenu-principal {
 .outil .tempo-btn { align-self: center; }
 .tempo-reset { align-self: center; }
 .tempo-reset:disabled { opacity: 0.4; cursor: default; }
+
+/* ─── EXOTIQUES : fond vert pâle, la couleur de la section ─── */
+body:has(.exo-section) .header,
+body:has(.exo-section) .contenu-principal {
+  background: color-mix(in srgb, var(--primary-light) 30%, #FFFFFF);
+}
