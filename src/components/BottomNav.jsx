@@ -73,7 +73,9 @@ export default function BottomNav() {
         aria-current={location.pathname === '/menu' ? 'page' : undefined}
         title={t('Plus')}
       >
-        <i className="ti ti-menu-2" aria-hidden="true"></i>
+        <span className="bottom-nav-v2-icone-zone">
+          <i className="ti ti-menu-2" aria-hidden="true"></i>
+        </span>
         <span className="bottom-nav-v2-indicateur" aria-hidden="true"></span>
       </button>
     </nav>

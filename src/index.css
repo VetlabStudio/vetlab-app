@@ -44,8 +44,8 @@
   --champ-bg:       white;
   --champ-border:   rgba(33, 48, 88, 0.15);
   /* hauteur réelle de la navigation du bas, recalculée à l'exécution */
-  --fluido-nav-h:   66px;
-  --examen-nav-h:   66px;
+  --fluido-nav-h:   74px;
+  --examen-nav-h:   74px;
 }
 
 /* ─── BASE ────────────────────────────────────── */
@@ -463,28 +463,42 @@ input {
 .bottom-nav-v2-icone {
   width: 26px;
   height: 26px;
+  filter: brightness(0) invert(1);
+  opacity: 0.72;
 }
 
 .bottom-nav-v2-btn.active .bottom-nav-v2-icone {
-  filter: brightness(0) invert(1);
+  opacity: 1;
 }
 
+/* Zone de l'icône : la page active y prend un carré mauve clair. */
 .bottom-nav-v2-icone-zone {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 40px;
+  border-radius: 14px;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+.bottom-nav-v2-btn.active .bottom-nav-v2-icone-zone {
+  background: linear-gradient(160deg, #9B76D8, #6E48B4);
+  box-shadow: 0 4px 12px rgba(155, 118, 216, 0.45);
 }
 
 /* Notifications non lues sur l'onglet Équipe */
 .bottom-nav-v2-pastille {
   position: absolute;
-  top: -6px;
-  right: -10px;
+  top: 0;
+  right: 2px;
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
   border-radius: var(--radius-pill);
   background: var(--accent-red);
-  border: 2px solid var(--primary);
+  border: 2px solid #2F1B5E;
   box-sizing: border-box;
   color: #fff;
   font-size: 10px;
@@ -820,6 +834,11 @@ input {
    env(safe-area-inset-*) vaut 0 là où l'app ne passe pas dessous.
    Les pages qui mesurent la barre (Fluido, examen, monitoring,
    besoin énergétique) suivent d'elles-mêmes : la hauteur l'inclut. */
+/* Barre flottante mauve foncé, décollée des bords. La barre elle-même
+   occupe tout le bas de l'écran (transparente) et la pilule est dessinée
+   dedans : sa hauteur mesurée inclut l'espace sous la pilule, donc les
+   barres collantes posées au-dessus (Fluido, examen, monitoring,
+   protocole) restent bien placées. */
 .bottom-nav-v2 {
   position: fixed;
   bottom: 0;
@@ -827,12 +846,27 @@ input {
   transform: translateX(-50%);
   width: 100%;
   max-width: 600px;
-  background: var(--primary);
-  border-top: none;
+  box-sizing: border-box;
   display: flex;
   justify-content: space-around;
-  padding: 8px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 18px calc(6px + max(10px, env(safe-area-inset-bottom, 0px)));
+  background: transparent;
+  border-top: none;
+  pointer-events: none;
   z-index: 100;
+}
+
+.bottom-nav-v2::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  background: #2F1B5E;
+  border-radius: 24px;
+  box-shadow: 0 10px 28px rgba(47, 27, 94, 0.35);
 }
 
 .bottom-nav-v2-btn {
@@ -840,16 +874,17 @@ input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 48px;
+  gap: 4px;
+  min-height: 52px;
   background: none;
   border: none;
   font-family: var(--font);
   font-size: 12px;
   font-weight: 500;
-  color: var(--primary-light);
-  padding: 6px 0 4px;
+  color: rgba(255, 255, 255, 0.72);
+  padding: 6px 0;
   cursor: pointer;
+  pointer-events: auto;
   transition: color 0.15s;
   white-space: pre-line;
   text-align: center;
@@ -859,18 +894,12 @@ input {
 
 .bottom-nav-v2-btn i {
   font-size: 26px;
+  color: rgba(255, 255, 255, 0.72);
 }
 
-/* Trait sous l'onglet actif : sans libellé, il montre où l'on est. */
+/* L'onglet actif est montré par le carré mauve clair : plus de trait. */
 .bottom-nav-v2-indicateur {
-  width: 18px;
-  height: 3px;
-  border-radius: 2px;
-  background: transparent;
-}
-
-.bottom-nav-v2-btn.active .bottom-nav-v2-indicateur {
-  background: var(--primary-light);
+  display: none;
 }
 
 .bottom-nav-v2-btn.active span {
@@ -18095,3 +18124,79 @@ button.perso-etape-num { cursor: pointer; }
 .proto-voie-conflit .ti { flex-shrink: 0; font-size: 15px; margin-top: 1px; color: var(--accent-gold); }
 .proto-total { flex-wrap: wrap; }
 .proto-voie-conflit--total { margin-top: 2px; }
+
+/* ─── CRI : sections en cartes blanches sur fond lilas pâle ───
+   Un seul grand titre (celui de la page) ; de petits titres de section ;
+   le résultat mis en avant, et rappelé en bas tant qu'il n'est pas à
+   l'écran. */
+body:has(.cri-page) .header,
+body:has(.cri-page) .contenu-principal {
+  background: #F6F4FB;
+}
+.cri { display: flex; flex-direction: column; gap: 22px; }
+.cri-page { padding-bottom: 120px; }
+.cri-section { display: flex; flex-direction: column; gap: 8px; }
+.cri-carte { display: flex; flex-direction: column; gap: 14px; }
+.cri-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cri-ligne > label,
+.cri-etiquette { font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.cri-ligne .fluido-poids-champ { flex: 0 1 210px; min-width: 150px; }
+.cri-ligne .fluido-poids-champ.cri-champ--court { flex-basis: 160px; min-width: 130px; }
+.cri-unite { flex-shrink: 0; padding: 0 8px; font-family: var(--font); font-size: 12.5px; font-weight: 600; color: var(--text-hint); white-space: nowrap; }
+.cri-sous { margin: -6px 0 0; font-family: var(--font); font-size: 12.5px; color: var(--text-hint); text-align: right; font-variant-numeric: tabular-nums; }
+.cri-sous--ligne { margin: 0; }
+.cri-sac { display: flex; flex-direction: column; gap: 8px; }
+.cri-sac .fluido-valeurs { gap: 6px; }
+.cri-sac .fluido-valeur-btn { min-height: 38px; padding: 6px 12px; border-radius: 999px; font-size: 13.5px; }
+.cri-sep { height: 1px; margin: 0 -16px; background: #EEEBF5; }
+.cri-ajout {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--violet-action);
+  cursor: pointer;
+}
+.cri-alerte { display: flex; align-items: center; gap: 6px; margin: -8px 2px 0; font-family: var(--font); font-size: 13px; font-weight: 600; color: var(--accent-red); }
+
+/* Résultat */
+.cri-resultat { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-color: transparent; box-shadow: 0 6px 20px rgba(47, 27, 94, 0.10); }
+.cri-resultat .fluido-entretien-valeur span { font-size: 18px; font-weight: 600; color: var(--text-hint); }
+.cri-etapes { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0; padding: 12px; border-radius: 12px; background: #F6F4FB; list-style: none; font-family: var(--font); font-size: 13.5px; line-height: 1.4; color: var(--primary); }
+.cri-etapes li { display: flex; gap: 10px; }
+.cri-num { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); font-size: 12px; color: #fff; }
+.cri-charge { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; border-top: 1px dashed #E3E1EB; font-family: var(--font); font-size: 14px; color: var(--primary); }
+.cri-charge b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.cri-page .demarche-card { border-color: #E3E1EB; background: #fff; }
+
+/* Rappel du résultat, posé au-dessus de la barre du bas */
+.cri-barre {
+  position: fixed;
+  bottom: calc(var(--fluido-nav-h) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 20px);
+  max-width: 580px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 6px 22px rgba(47, 27, 94, 0.18);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.cri-barre-textes { display: flex; flex-direction: column; line-height: 1.2; }
+.cri-barre-etiquette { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.cri-barre-valeur { font-size: 20px; font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
+.cri-barre-voir { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--violet-action); }
