@@ -25,7 +25,6 @@ export default function WidgetEquipe({ nomClinique }) {
   return (
     <section className="weq" aria-label={t('Ma clinique')}>
       <button type="button" className="weq-tete" onClick={() => navigate('/equipe')}>
-        <span className="weq-forfait"><i className="ti ti-users" aria-hidden="true"></i>{t('Équipe')}</span>
         <span className="weq-nom">{nomClinique || t('Ma clinique')}</span>
         <i className="ti ti-chevron-right" aria-hidden="true"></i>
       </button>

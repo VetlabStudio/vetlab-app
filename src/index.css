@@ -2086,6 +2086,18 @@ select.form-input {
   cursor: pointer;
 }
 
+/* Pop-ups : l'action principale est turquoise, comme les éléments
+   importants. Supprimer reste rouge et Annuler garde son contour marine. */
+.popup-card .labo-btn-primary,
+.popup-card .btn-sauvegarder,
+.popup-card .equipe-btn-primaire,
+.popup-card .proto-btn-principal,
+.popup-card .abonnement-btn-abonner:not(.abo-cta--contour),
+.popup-card .rcr-btn-principal.start {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
 .avertissement-card {
   background: var(--bg-card);
   border-radius: var(--radius-lg);
@@ -15043,19 +15055,6 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
   color: #fff;
   text-align: left;
   cursor: pointer;
-}
-
-.weq-forfait {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  padding: 3px 9px;
-  background: #F8F0B8;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #5B4A00;
 }
 
 .weq-nom {
