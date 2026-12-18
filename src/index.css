@@ -256,8 +256,7 @@ input {
    =========================== */
 
 .accueil-v2 {
-  /* Fond mauve pâle ; le haut (.acc-haut) porte le dégradé foncé. */
-  background: #E7DEF3;
+  background: #eef3f3 url('/background-accueil.jpg') top center / cover no-repeat;
   padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 0px;
   display: flex;
   flex-direction: column;
@@ -281,48 +280,6 @@ input {
   box-sizing: border-box;
 }
 
-/* Haut de l'accueil : dégradé mauve (comme le bandeau Équipe) qui se
-   fond sans coupure dans le mauve pâle de la page. Le dégradé couvre
-   ce bloc, du haut de l'écran jusque sous son dernier élément (la
-   recherche, ou le widget de la clinique) : sa longueur suit le contenu
-   et « Boîte à outils » tombe toujours dans le pâle. */
-.acc-haut {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding-bottom: 14px;
-}
-
-.acc-haut::after {
-  content: '';
-  position: absolute;
-  z-index: -2;
-  top: calc(-14px - env(safe-area-inset-top, 0px));
-  left: -16px;
-  right: -16px;
-  bottom: 0;
-  background:
-    radial-gradient(70% 45% at 88% 10%, rgba(201, 173, 240, 0.75) 0%, rgba(201, 173, 240, 0) 70%),
-    linear-gradient(180deg, #2F1B5E 0%, #4A2C86 30%, #6E48B4 52%, #9B76D8 68%, #C6B0EA 84%, #E7DEF3 100%);
-  pointer-events: none;
-}
-
-/* Symbole Adjuvet en filigrane, comme le bandeau Équipe */
-.acc-haut::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: calc(-264px - env(safe-area-inset-top, 0px));
-  left: 14px;
-  width: 560px;
-  height: 470px;
-  background: rgba(255, 255, 255, 0.10);
-  -webkit-mask: url('/symbole-fond.svg') no-repeat center / contain;
-  mask: url('/symbole-fond.svg') no-repeat center / contain;
-  pointer-events: none;
-}
-
 /* ─── HEADER ─────────────────────────────────── */
 
 .accueil-v2-header {
@@ -340,41 +297,10 @@ input {
   overflow: hidden;
   flex-shrink: 0;
   background: var(--bg-card);
-  border: 2px solid rgba(255, 255, 255, 0.55);
+  border: 2px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-/* Bonjour et nom : en blanc, sur le mauve foncé */
-.acc-bonjour {
-  margin: 0;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.acc-nom {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: #fff;
-}
-
-/* Cloche : rond blanc, icône marine */
-.acc-cloche {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  font-size: 20px;
-  color: var(--primary);
-  cursor: pointer;
 }
 
 .accueil-v2-bonjour {
@@ -468,7 +394,7 @@ input {
   opacity: 1;
 }
 
-/* Zone de l'icône : la page active y prend un carré mauve clair. */
+/* Zone de l'icône : la page active y prend un carré plus clair. */
 .bottom-nav-v2-icone-zone {
   position: relative;
   display: inline-flex;
@@ -481,8 +407,7 @@ input {
 }
 
 .bottom-nav-v2-btn.active .bottom-nav-v2-icone-zone {
-  background: linear-gradient(160deg, #9B76D8, #6E48B4);
-  box-shadow: 0 4px 12px rgba(155, 118, 216, 0.45);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 /* Notifications non lues sur l'onglet Équipe */
@@ -495,7 +420,7 @@ input {
   padding: 0 4px;
   border-radius: var(--radius-pill);
   background: var(--accent-red);
-  border: 2px solid #2F1B5E;
+  border: 2px solid var(--primary);
   box-sizing: border-box;
   color: #fff;
   font-size: 10px;
@@ -831,7 +756,7 @@ input {
    env(safe-area-inset-*) vaut 0 là où l'app ne passe pas dessous.
    Les pages qui mesurent la barre (Fluido, examen, monitoring,
    besoin énergétique) suivent d'elles-mêmes : la hauteur l'inclut. */
-/* Barre flottante mauve foncé, décollée des bords. La barre elle-même
+/* Barre flottante bleu marine, décollée des bords. La barre elle-même
    occupe tout le bas de l'écran (transparente) et la pilule est dessinée
    dedans : sa hauteur mesurée inclut l'espace sous la pilule, donc les
    barres collantes posées au-dessus (Fluido, examen, monitoring,
@@ -861,9 +786,9 @@ input {
   left: 12px;
   right: 12px;
   bottom: max(10px, env(safe-area-inset-bottom, 0px));
-  background: #2F1B5E;
+  background: var(--primary);
   border-radius: 24px;
-  box-shadow: 0 10px 28px rgba(47, 27, 94, 0.35);
+  box-shadow: 0 10px 28px rgba(33, 48, 88, 0.35);
 }
 
 .bottom-nav-v2-btn {
@@ -894,7 +819,7 @@ input {
   color: rgba(255, 255, 255, 0.72);
 }
 
-/* L'onglet actif est montré par le carré mauve clair : plus de trait. */
+/* L'onglet actif est montré par le carré plus clair : plus de trait. */
 .bottom-nav-v2-indicateur {
   display: none;
 }
@@ -13452,9 +13377,9 @@ button.perso-etape-num { cursor: pointer; }
   min-height: 48px;
   padding: 0 16px;
   background: var(--bg-card);
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  box-shadow: 0 6px 18px rgba(47, 27, 94, 0.18);
+  box-shadow: 0 1px 3px rgba(33, 48, 88, 0.06);
   font-family: var(--font);
   font-size: 14px;
   color: var(--text-hint);
@@ -14657,8 +14582,7 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
 
 /* Anneau décoratif, comme sur l'accueil */
 /* Symbole Adjuvet (le « C » et la boucle, sans la moustache) en filigrane,
-   grossi et coupé. Le haut de l'accueil reprend le même dégradé et le
-   même symbole. */
+   grossi et coupé, comme le fond de l'accueil. */
 .eq-hero::before {
   content: '';
   position: absolute;
@@ -15100,14 +15024,11 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  /* Mauve pâle, un peu translucide sur le dégradé du haut de l'accueil */
-  background: rgba(247, 243, 253, 0.82);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  /* Bleu marine : le bloc de la clinique ressort sur le fond mauve pâle */
+  background: var(--primary);
   border-radius: 18px;
-  box-shadow: 0 8px 22px rgba(47, 27, 94, 0.16);
-  color: var(--primary);
+  box-shadow: 0 8px 22px rgba(33, 48, 88, 0.28);
+  color: #fff;
 }
 
 .weq-tete {
@@ -15119,7 +15040,7 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
   background: none;
   border: none;
   font-family: var(--font);
-  color: var(--primary);
+  color: #fff;
   text-align: left;
   cursor: pointer;
 }
@@ -15130,11 +15051,11 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
   gap: 4px;
   flex-shrink: 0;
   padding: 3px 9px;
-  background: #D3C6EE;
+  background: #F8F0B8;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--violet-action);
+  color: #5B4A00;
 }
 
 .weq-nom {
@@ -15149,7 +15070,7 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
 
 .weq-tete > .ti {
   font-size: 18px;
-  opacity: 0.6;
+  opacity: 0.8;
 }
 
 .weq-tuiles {
@@ -15166,11 +15087,11 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
   gap: 10px;
   min-height: 60px;
   padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.10);
   border: none;
   border-radius: 12px;
   font-family: var(--font);
-  color: var(--primary);
+  color: #fff;
   text-align: left;
   cursor: pointer;
 }
@@ -15178,7 +15099,7 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
 .weq-tuile > .ti {
   flex-shrink: 0;
   font-size: 18px;
-  color: var(--violet-action);
+  color: var(--primary-light);
 }
 
 .weq-texte {
@@ -15196,12 +15117,12 @@ body:has(.nt-page:not(.nt-page--babillard)) .contenu-principal {
 }
 
 .weq-texte > span:not(.weq-retard) {
-  color: var(--text-hint);
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .weq-texte--calme {
   font-size: 13px;
-  color: var(--text-hint);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .weq-retard {
